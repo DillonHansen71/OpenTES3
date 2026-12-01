@@ -2472,3 +2472,16 @@ meshes:
       - {shape: Tri Bonewalker00 13, vertex: 328, uv: [0, 1]}
       - {shape: Tri Bonewalker00 13, vertex: 330, uv: [0, 0.1341042]}
       - {shape: Tri Bonewalker00 13, vertex: 342, uv: [0, 1]}
+  # BY HAND (OT3-1400): untextured marker boxes the retail meshes leave visible. `hide: <shape>`
+  # sets the hidden flag on that shape and keeps its node (the emitter hangs from the parent).
+  # f/active_bubbles00 (94 grotto placements): Box01, an 8x8x8 cube 32 u below the origin with a
+  # magenta material. i/act_sotha_steam00 (4 placements, Dome of Serlyn): Tri Box01, a 16x14x15
+  # box with a blue material. Checked against the retail files by server/test/meshmarkerboxes.test.ts.
+  - mesh: meshes/f/active_bubbles00.nif
+    hash: b545174ad8f6358582dafc3b261a9fda
+    fixes:
+      - {hide: Box01}
+  - mesh: meshes/i/act_sotha_steam00.nif
+    hash: 9de5cb6ea17d3468901e2706dc59a0d9
+    fixes:
+      - {hide: Tri Box01}

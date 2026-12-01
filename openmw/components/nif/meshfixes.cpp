@@ -69,6 +69,23 @@ namespace Nif
             return hit;
         }
 
+        // OT3-1400: every NiTriShape / NiTriStrips of that name gets the hidden flag.
+        bool hideShape(NIFFile& file, std::string_view name)
+        {
+            bool hit = false;
+            for (const auto& rec : file.mRecords)
+                if (rec && (rec->mRecordType == RC_NiTriShape || rec->mRecordType == RC_NiTriStrips))
+                {
+                    auto& geometry = static_cast<NiGeometry&>(*rec);
+                    if (Misc::StringUtils::ciEqual(geometry.mName, name))
+                    {
+                        geometry.mFlags |= NiAVObject::Flag_Hidden;
+                        hit = true;
+                    }
+                }
+            return hit;
+        }
+
         // OT3-964: a drawn shape and the NiAlphaProperty the loader gives it -- the last one on
         // the way from the root to the shape (collectDrawableProperties: root first, later wins),
         // then the shape's own mAlphaProperty (newer formats).
@@ -307,6 +324,18 @@ namespace Nif
                     entry.mFixes.push_back(std::move(fix));
                     continue;
                 }
+                if (f["hide"])
+                {
+                    // OT3-1400: hide: <shape name>
+                    if (f["shape"] || f["vertex"] || f["drop_triangle"] || f["alpha"] || f["threshold"] || f["collision"])
+                        throw std::runtime_error(fwhere + ": hide is a fix of its own (the shape name is its value)");
+                    fix.mShape = f["hide"].as<std::string>();
+                    if (fix.mShape.empty())
+                        throw std::runtime_error(fwhere + ": hide needs a shape name");
+                    fix.mHide = true;
+                    entry.mFixes.push_back(std::move(fix));
+                    continue;
+                }
                 if (f["collision"])
                 {
                     // OT3-1131: collision: none, shape: <name>
@@ -422,6 +451,11 @@ namespace Nif
             for (const MeshFix& fix : entry.mFixes)
                 if (fix.mTextureFrom)
                     ++(remapTexture(file, fix) ? stats.mApplied : stats.mSkipped);
+            // OT3-1400: marker boxes hidden. Always applied (no switch): it only stops a drawn
+            // untextured box, and collision does not read the flag.
+            for (const MeshFix& fix : entry.mFixes)
+                if (fix.mHide)
+                    ++(hideShape(file, fix.mShape) ? stats.mApplied : stats.mSkipped);
             // OT3-1131: shapes out of the collision shape, only under the server's switch.
             for (const MeshFix& fix : entry.mFixes)
                 if (fix.mNoCollision && collisionFixes)
@@ -429,7 +463,7 @@ namespace Nif
             // Drops are applied highest index first, so one drop does not move the next.
             std::vector<const MeshFix*> order;
             for (const MeshFix& fix : entry.mFixes)
-                if (!fix.mAlphaTest && !fix.mTextureFrom && !fix.mNoCollision)
+                if (!fix.mAlphaTest && !fix.mTextureFrom && !fix.mNoCollision && !fix.mHide)
                     order.push_back(&fix);
             std::stable_sort(order.begin(), order.end(), [](const MeshFix* a, const MeshFix* b) {
                 return a->mDropTriangle.value_or(0) > b->mDropTriangle.value_or(0);

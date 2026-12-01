@@ -54,6 +54,12 @@ namespace Nif
         /// anything visible. Applied only when the caller passes collisionFixes (the server's
         /// [engine] meshCollisionFixes, the same value on the browsers and the sim peer).
         bool mNoCollision = false;
+        /// OT3-1400 (`hide: <shape name>`): every NiGeometry of that name gets the hidden flag
+        /// (NiAVObject::Flag_Hidden). The node stays in the tree (an emitter may hang from its
+        /// parent), it just draws nothing. For the untextured marker boxes the retail meshes
+        /// leave visible (the magenta Box01 of the grotto bubbles, the blue one of the Sotha Sil
+        /// steam jets). Render only, always applied: collision does not read the flag.
+        bool mHide = false;
     };
 
     struct MeshFixEntry

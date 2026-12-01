@@ -192,6 +192,53 @@ meshes:
             EXPECT_EQ(mData->mTriangles.size(), 9u);
         }
 
+        // OT3-1400: hide: <shape name> sets the hidden flag on every geometry of the name.
+        TEST(NifMeshFixList, parsesAndRejectsHideFixes)
+        {
+            const MeshFixList list = MeshFixList::parse(
+                "version: 1\nmeshes:\n  - mesh: a.nif\n    fixes:\n      - {hide: Tri Box01}\n");
+            const auto* entries = list.find("a.nif");
+            ASSERT_NE(entries, nullptr);
+            ASSERT_EQ(entries->front().mFixes.size(), 1u);
+            EXPECT_TRUE(entries->front().mFixes[0].mHide);
+            EXPECT_EQ(entries->front().mFixes[0].mShape, "Tri Box01");
+            const char* bad[] = {
+                "      - {hide: \"\"}\n",
+                "      - {hide: s, shape: s}\n",
+                "      - {hide: s, vertex: 1}\n",
+                "      - {hide: s, collision: none}\n",
+            };
+            for (const char* fix : bad)
+                EXPECT_THROW(MeshFixList::parse(std::string("version: 1\nmeshes:\n  - mesh: a.nif\n    fixes:\n") + fix),
+                    std::runtime_error)
+                    << fix;
+        }
+
+        TEST_F(NifMeshFixesTest, hideSetsTheHiddenFlagByHashAndSkipsAWrongOne)
+        {
+            auto* shape = static_cast<NiTriShape*>(mFile.mRecords[1].get());
+            shape->mFlags = 0x0002;
+            const MeshFixList list = MeshFixList::parse(R"(version: 1
+meshes:
+  - mesh: meshes/x/ex_test.nif
+    hash: 01ab
+    fixes:
+      - {hide: tri wall 01}
+      - {hide: Tri Not There}
+  - mesh: meshes/x/ex_test.nif
+    hash: ffff
+    fixes:
+      - {hide: Tri Wall 01}
+)");
+            MeshFixStats stats = applyMeshFixes(mFile, *list.find("meshes/x/ex_test.nif"));
+            EXPECT_EQ(stats.mApplied, 1u);
+            EXPECT_EQ(stats.mSkipped, 1u);
+            EXPECT_TRUE(stats.mHashMismatch);
+            EXPECT_TRUE(shape->isHidden());
+            EXPECT_EQ(shape->mFlags, 0x0003u); // the other flag bits stay
+            EXPECT_EQ(mData->mTriangles.size(), 9u); // geometry untouched
+        }
+
         TEST(NifMeshFixList, parsesTextureRemaps)
         {
             const MeshFixList list = MeshFixList::parse(R"(version: 1

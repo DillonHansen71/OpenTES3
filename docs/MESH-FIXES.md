@@ -41,6 +41,25 @@ The whole list (170 meshes, 78 KB since OT3-1075) parses in about 18 ms once, on
 `shippedListLoadsCheaply`, -O1 host build).
 The gtest runs natively with `ci/capped.sh 4 -- bash wasm-build/nif-hosttest/run.sh`.
 
+## Hidden marker boxes (OT3-1400)
+
+Two retail meshes draw an untextured box that belongs to the authoring rig, not to the effect. A fifth
+kind, `hide: <shape name>`, sets the hidden flag on every geometry of that name and keeps the node (the
+emitter hangs from it; the loader still builds the hierarchy, it only skips the draw). It is always
+applied (no switch) and render only: collision does not read the flag. Both are hand entries after the
+generated blocks, keyed by retail hash; `server/test/meshmarkerboxes.test.ts` checks them against the BSAs
+(skips without `play/mwdata`) and the gtests `parsesAndRejectsHideFixes` / `hideSetsTheHiddenFlagByHashAndSkipsAWrongOne`
+pin the loader.
+
+| mesh | shape | what it drew | placements |
+|---|---|---|---|
+| `f/active_bubbles00.nif` | `Box01` | an 8x8x8 cube 32 u below the origin, magenta material | 94 (grottos) |
+| `i/act_sotha_steam00.nif` | `Tri Box01` | a 16x14x15 box, blue material | 4 (Dome of Serlyn) |
+
+Whether a player ever saw them depended on how deep the placement sat; the fix does not need that
+check, a hidden box costs nothing. Proof after the next engine bake: no magenta pixels in the grotto
+frames and no blue at the vents.
+
 ## What the scan found (counts)
 
 | check | meshes | verdict |
