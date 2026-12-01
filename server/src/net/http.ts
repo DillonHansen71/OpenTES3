@@ -509,6 +509,19 @@ export function observeClientDraws(text: string): boolean {
   return true;
 }
 
+// OT3-1340 (U6): the telemetry line carries ` uw=<0..1>` (the window's share of frames under water);
+// filed by tier, clamped to 0..1.
+const UW_RE = /\buw=(\d(?:\.\d+)?)\b/;
+export function observeClientUnderwater(text: string): boolean {
+  if (!text.startsWith('[telemetry]')) return false;
+  const m = UW_RE.exec(text);
+  if (!m) return false;
+  const t = TIER_RE.exec(text)?.[1] ?? '';
+  const tier = MEM_TIERS.has(t) ? t : 'unknown';
+  metrics.clientUnderwater.observe({ tier }, Math.min(Number(m[1]), 1));
+  return true;
+}
+
 // OT3-1108: the page's telemetry line carries ` actorDraws=<n> actorShadowDraws=<n>` (the render
 // leaves the actors' subgraphs added per frame to the main view and to the shadow maps,
 // mwrender/objects.cpp), filed by pass and tier: the count that decides OT3-1114.
@@ -589,6 +602,7 @@ export function clientLogRoute(req: IncomingMessage, res: ServerResponse, path: 
         observeClientMemory(text); // OT3-642
         observeClientDraws(text); // OT3-1074
         observeClientActorDraws(text); // OT3-1108
+        observeClientUnderwater(text); // OT3-1340
         if (!clientLogBytesAllowed(ip, text.length + session.length + 64)) { metrics.clientLogDropped.inc(); continue; } // OT3-586
         log(level, 'client.log', { ip, session, text });
       }

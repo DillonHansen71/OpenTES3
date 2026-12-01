@@ -40,6 +40,7 @@
 #include <components/settings/values.hpp>
 
 #include "webscene.hpp"
+#include "underwaterfar.hpp" // OT3-1340
 
 #include <components/sceneutil/cullsafeboundsvisitor.hpp>
 #include <components/sceneutil/depth.hpp>
@@ -893,6 +894,25 @@ namespace MWRender
 
         float fogStart = mFog->getFogStart(isUnderwater);
         float fogEnd = mFog->getFogEnd(isUnderwater);
+
+        // OT3-1340 (U6): cut the far plane to the underwater fog end (read from the fog manager every
+        // frame, never a number here) while the camera is under water; restore it on the way up.
+        {
+            const float cap = underwaterFarCap(isUnderwater, fogEnd, mViewDistance);
+            if (std::abs(cap - mUnderwaterFarCap) > 0.5f)
+            {
+                mUnderwaterFarCap = cap;
+                updateProjectionMatrix();
+            }
+            ++mUwFrames;
+            if (isUnderwater)
+                ++mUwFramesUnder;
+#ifdef __EMSCRIPTEN__
+            if (mViewer->getFrameStamp()->getFrameNumber() % 4 == 0)
+                EM_ASM({ globalThis.__omwUw = { frame : $0, uw : $1, far : $2 }; }, static_cast<double>(mUwFrames),
+                    static_cast<double>(mUwFramesUnder), static_cast<double>(effectiveFar(mViewDistance, mUnderwaterFarCap, mNearClip)));
+#endif
+        }
         osg::Vec4f fogColor = mFog->getFogColor(isUnderwater);
 
         mStateUpdater->setFogStart(fogStart);
@@ -911,7 +931,7 @@ namespace MWRender
         const auto& stateUpdater = mPostProcessor->getStateUpdater();
 
         stateUpdater->setFogRange(fogStart, fogEnd);
-        stateUpdater->setNearFar(mNearClip, mViewDistance);
+        stateUpdater->setNearFar(mNearClip, effectiveFar(mViewDistance, mUnderwaterFarCap, mNearClip));
         stateUpdater->setIsUnderwater(isUnderwater);
         stateUpdater->setFogColor(fogColor);
         stateUpdater->setGameHour(world->getTimeManager()->getSkyTimeStamp().getHour()); // OT3-1096: the sky's hour
@@ -1452,6 +1472,9 @@ namespace MWRender
             throw std::runtime_error("Near clip is less than zero");
         if (mViewDistance < mNearClip)
             throw std::runtime_error("Viewing distance is less than near clip");
+        // OT3-1340 (U6): under water the far plane is the underwater fog's end plus a margin (the
+        // refraction and reflection cameras are RELATIVE_RF and inherit this projection).
+        const float farPlane = effectiveFar(mViewDistance, mUnderwaterFarCap, mNearClip);
 
         const int width = Settings::video().mResolutionX;
         const int height = Settings::video().mResolutionY;
@@ -1459,10 +1482,10 @@ namespace MWRender
         const double aspect = (height == 0) ? 1.0 : static_cast<double>(width) / height;
         const float fov = mFieldOfViewOverridden ? mFieldOfViewOverride : mFieldOfView;
 
-        osg::Matrix unreversedProjectionMatrix = osg::Matrix::perspective(fov, aspect, mNearClip, mViewDistance);
+        osg::Matrix unreversedProjectionMatrix = osg::Matrix::perspective(fov, aspect, mNearClip, farPlane);
 
         osg::Matrix projectionMatrix = SceneUtil::AutoDepth::isReversed()
-            ? SceneUtil::getReversedZProjectionMatrixAsPerspective(fov, aspect, mNearClip, mViewDistance)
+            ? SceneUtil::getReversedZProjectionMatrixAsPerspective(fov, aspect, mNearClip, farPlane)
             : unreversedProjectionMatrix;
 
         if (width != 0 && height != 0)
@@ -1482,7 +1505,7 @@ namespace MWRender
         mPerViewUniformStateUpdater->setProjectionMatrix(projectionMatrix);
 
         mSharedUniformStateUpdater->setNear(mNearClip);
-        mSharedUniformStateUpdater->setFar(mViewDistance);
+        mSharedUniformStateUpdater->setFar(farPlane);
 
         if (Stereo::getStereo())
         {
