@@ -267,3 +267,15 @@ test('OT3-1069 the atlas fields: on/off, packed meshes, merged states, live and 
   assert.equal(omwAtlasTelemetry({ on: 1, meshes: 0, why: { single: 0 } }), ' atlas=1 atlasMeshes=0 atlasMerged=0 atlasMb=0.0 atlasPeakMb=0.0 atlasMs=0', 'nothing looked at yet');
   srcNoMatch(omwAtlasTelemetry({ on: 1, meshes: 5, why }), /atlasWhy/);
 });
+
+// OT3-1239: vd= and vdWhy= on the [telemetry] line, read off the controller's page mirror.
+test('OT3-1239: omwVdTelemetry says the live view distance and the controller\'s last decision', opts, () => {
+  const { omwVdTelemetry } = new Function(`${block('GLPERF')}; return { omwVdTelemetry };`)();
+  assert.equal(omwVdTelemetry({ viewDistance: '16384', viewDistanceWhy: 'start 0.0ms c16384 d0 u0' }), ' vd=16384 vdWhy=start vdCeil=16384');
+  assert.equal(omwVdTelemetry({ viewDistance: '14336', viewDistanceWhy: 'up-undone 24.5ms c16384 d3 u1 l24.5ms' }), ' vd=14336 vdWhy=up-undone vdCeil=16384');
+  assert.equal(omwVdTelemetry({ viewDistance: '16384', viewDistanceWhy: 'futile 26.5ms c16384 d4 u1 f2 r60s' }), ' vd=16384 vdWhy=futile vdCeil=16384');
+  assert.equal(omwVdTelemetry({ viewDistance: '8192' }), ' vd=8192', 'distance known, no decision yet');
+  assert.equal(omwVdTelemetry({}), '', 'controller not running (older engine, sim peer)');
+  assert.equal(omwVdTelemetry(undefined), '');
+  srcMatch(html, /\+ omwVdTelemetry\(s\)/, 'the line appends it');
+});

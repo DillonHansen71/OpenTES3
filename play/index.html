@@ -682,6 +682,17 @@ function omwBootResourceMarks(entries){
      + ((a.refusedFit || a.refusedWaste || a.refusedBudget) ? ' atlasRefused=' + r(a.refusedFit, 0) + '/' + r(a.refusedWaste, 0) + '/' + r(a.refusedBudget, 0) : '')
      + (!(a.meshes > 0) ? omwAtlasWhy(a.why) : '');
  }
+ // OT3-1239: the dynamic view distance (viewdist.lua mirrors the live distance as state.viewDistance
+ // and its last decision as state.viewDistanceWhy, "<why> <ms>ms c<ceiling> d.. u.."): vd= the
+ // distance, vdWhy= the decision word (start, down, up, up-undone, futile, pinned, ...), vdCeil= the
+ // tier's ceiling. '' until the controller has run (an older engine, or the sim peer).
+ function omwVdTelemetry(s){
+   if (!s) return '';
+   var vd = parseInt(s.viewDistance, 10);
+   if (!(vd > 0)) return '';
+   var w = /^([A-Za-z][\w-]*)(?: \S+)?(?: c(\d+))?/.exec(String(s.viewDistanceWhy || ''));
+   return ' vd=' + vd + (w ? ' vdWhy=' + w[1] + (w[2] ? ' vdCeil=' + w[2] : '') : '');
+ }
  /*END GLPERF*/
  window.__omwGlCount = /[?&]glperf=0\b/.test(location.search) ? null : omwGlPerf(5000);
  // Wrap getContext (installed BEFORE openmw.js loads) to fix the WebGL2 context attributes:
@@ -1321,6 +1332,7 @@ function omwBootResourceMarks(entries){
        + (window.__omwRendererTelemetry ? window.__omwRendererTelemetry() : '') // OT3-258: '' unless the renderer was opted into
        // OT3-1074: draws, program switches, texture binds and GPU ms per frame (5 s window).
        + omwGlPerfTelemetry(window.__omwGlPerf, globalThis.__omwWgpuPerf, window.__omwRenderer && window.__omwRenderer.chosen)
+       + omwVdTelemetry(s) // OT3-1239: the view distance and why the controller set it
        + omwAtlasTelemetry(globalThis.__omwAtlas) // OT3-1069: the texture atlas, on or off, and its memory
        + omwActorDrawsTelemetry(lastActorDraws, (lastActorDraws = globalThis.__omwActorDraws || null)) // OT3-1108
        + (document.hidden || wasHidden ? ' hidden=1' : '') + (sfsD ? ' sfsMiss=' + sfsD.m + ' sfsStallMs=' + sfsD.ms + ' sfsWarm=' + (sfs.warmed || 0) + (sfs.warmErr ? ' sfsWarmErr=' + String(sfs.warmErr).replace(/\s+/g, '_') : '') + (sfs.warmDone ? ' sfsWarmDone=1' : '') + (sfs.cacheSlow ? ' sfsCacheSlow=1' : '') + (sfs.store ? ' sfsStore=' + sfs.store : '') + (sfs.pfFiles ? ' sfsPf=' + sfs.pfFiles + '/' + (sfs.pfFetched || 0) : '') + (sfs.readErrors ? ' sfsReadErr=' + sfs.readErrors : '') + ' sfsSlow=' + sfsD.slow + (sfsD.slow ? ' sfsSlowPf=' + sfsD.pf + '/' + sfsD.nopf : '') + (slowTop ? ' sfsSlowTop=' + slowTop : '') + (sfs.roomMb !== undefined ? ' sfsRoomMb=' + sfs.roomMb : '') + ' sfsEvict=' + (sfs.evictions || 0) + ' sfsLru=' + (sfs.cached || 0) + '/' + (sfs.lruMax || 0) : '')
