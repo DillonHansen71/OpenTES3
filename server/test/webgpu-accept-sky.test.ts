@@ -165,11 +165,12 @@ test('OT3-249: the weather keys are exactly permutations.mjs\'s inferred weather
   // OT3-1029 (round 10): the ash storm's NIF effect as the engine recorded it on 0b1ef2a7 (both
   // renderers): soft and blended, but no disableNormals: the web never has the normals target
   // (permutations.mjs webSupportsNormalsRT). 'weather particle' now expands to it. OT3-1170: every
-  // ShaderVisitor key carries glowMap=0|glowMapUV=0 since the enchantment glow got its own slot.
+  // ShaderVisitor key carries glowMap=0|glowMapUV=0 since the enchantment glow got its own slot;
+  // OT3-1242: and normalMapFollowsDiffuse / specularMapFollowsDiffuse.
   const ash = 'compatibility/objects.frag|additiveBlending=0|adjustCoverage=0|alphaFunc=519|alphaToCoverage=0|bumpMap=0|bumpMapUV=0|darkMap=0|darkMapUV=0'
     + '|decalMap=0|decalMapUV=0|detailMap=0|detailMapUV=0|diffuseMap=1|diffuseMapUV=0|diffuseParallax=0|emissiveMap=0|emissiveMapUV=0|envMap=0|envMapUV=0'
-    + '|forcePPL=0|glossMap=0|glossMapUV=0|glowMap=0|glowMapUV=0|normalMap=0|normalMapUV=0|numViews=1|parallax=0|particle=1|particleOcclusion=0|reconstructNormalZ=0'
-    + '|simpleLighting=1|softParticles=1|specularMap=0|specularMapUV=0|useOVR_multiview=0';
+    + '|forcePPL=0|glossMap=0|glossMapUV=0|glowMap=0|glowMapUV=0|normalMap=0|normalMapFollowsDiffuse=0|normalMapUV=0|numViews=1|parallax=0|particle=1|particleOcclusion=0|reconstructNormalZ=0'
+    + '|simpleLighting=1|softParticles=1|specularMap=0|specularMapFollowsDiffuse=0|specularMapUV=0|useOVR_multiview=0';
   assert.ok(known.includes(ash), 'the ash storm\'s fragment key');
   assert.ok(known.includes(ash.replace('objects.frag', 'objects.vert')), 'the ash storm\'s vertex key');
   assert.deepEqual(weatherKeyCheck([ash], known, { want: { softParticles: '1' } }), { weather: [ash], earlier: 0, missing: [], ok: true });

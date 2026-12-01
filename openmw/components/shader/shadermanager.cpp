@@ -1213,6 +1213,8 @@ namespace Shader
             { "preLightEnv", "0" },
             { "glowMap", "0" }, // OT3-1170: a template outside the ShaderVisitor never has the glow
             { "glowMapUV", "0" },
+            { "normalMapFollowsDiffuse", "0" }, // OT3-1242
+            { "specularMapFollowsDiffuse", "0" },
             { "radialFog", "0" },
             { "exponentialFog", "0" },
             { "reverseZ", "0" },

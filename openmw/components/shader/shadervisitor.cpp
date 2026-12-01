@@ -291,6 +291,27 @@ namespace Shader
     // OT3-1170: glowMap is the enchantment glow (SceneUtil::addEnchantedGlow), apart from envMap.
     const char* defaultTextures[] = { "diffuseMap", "normalMap", "emissiveMap", "darkMap", "detailMap", "envMap",
         "specularMap", "decalMap", "bumpMap", "glossMap", "glowMap" };
+    // OT3-1242 (WF0): a map the visitor adds (auto use object normal / specular maps) gets a new unit
+    // and UV set 0 but no TexMat: a NIF UVController was built at load for the units bound then, so
+    // under a scrolling diffuse (waterfalls, lava, force fields) the relief stood still while the
+    // colour flowed. A normal or specular map with no TexMat of its own on a drawable whose diffuse
+    // has one reads the diffuse's coordinates (objects.vert normalMapFollowsDiffuse): it is named
+    // after the diffuse, so it is authored for its UVs. Decided from the final requirements, so a
+    // second visit (recreateShaders), which finds the added map as an ordinary one, decides alike.
+    bool mapFollowsDiffuse(const std::map<int, std::string>& textures, unsigned int texMatUnits, std::string_view name)
+    {
+        int diffuseUnit = -1, mapUnit = -1;
+        for (const auto& [unit, texName] : textures)
+        {
+            if (texName == "diffuseMap")
+                diffuseUnit = unit;
+            else if (texName == name)
+                mapUnit = unit;
+        }
+        const auto hasTexMat = [&](int unit) { return unit >= 0 && unit < 32 && (texMatUnits & (1u << unit)) != 0; };
+        return mapUnit >= 0 && hasTexMat(diffuseUnit) && !hasTexMat(mapUnit);
+    }
+
     bool isTextureNameRecognized(std::string_view name)
     {
         if (std::find(std::begin(defaultTextures), std::end(defaultTextures), name) != std::end(defaultTextures))
@@ -683,6 +704,9 @@ namespace Shader
         defineMap["diffuseParallax"] = reqs.mDiffuseHeight ? "1" : "0";
         defineMap["parallax"] = reqs.mNormalHeight ? "1" : "0";
         defineMap["reconstructNormalZ"] = reqs.mReconstructNormalZ ? "1" : "0";
+        defineMap["normalMapFollowsDiffuse"] = mapFollowsDiffuse(reqs.mTextures, reqs.mTexMatUnits, "normalMap") ? "1" : "0";
+        defineMap["specularMapFollowsDiffuse"]
+            = mapFollowsDiffuse(reqs.mTextures, reqs.mTexMatUnits, "specularMap") ? "1" : "0";
 
         writableStateSet->addUniform(mShaderManager.getConstUniform("colorMode", reqs.mColorMode));
         addedState->addUniform("colorMode");

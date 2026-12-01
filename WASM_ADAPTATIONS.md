@@ -197,6 +197,13 @@ frame, each a blobber and a simulation; a step past the first blobs with a stamp
 state), on WebGL2 and WebGPU alike, so rings spread at 79 units/s at 29 fps instead of 38.
 `[Water] web ripple fixed step` (page `?ripplestep=0`) restores one step a frame.
 
+### Added normal and specular maps follow a scrolling diffuse (OT3-1242)
+A normal or specular map the ShaderVisitor adds (`auto use object normal/specular maps`) gets a new
+unit with no TexMat, so under a NIF UVController (waterfalls, lava, force fields) its relief stood
+still. `createProgram` sets `normalMapFollowsDiffuse` / `specularMapFollowsDiffuse` when the
+diffuse's unit has a TexMat and the map's has none (`mapFollowsDiffuse`), and `objects.vert` /
+`groundcover.vert` then read the diffuse's coordinates. Desktop and web alike.
+
 ### Distant land fog clipped to the view distance
 The page writes one `[Fog] distant land fog start/end` reference for every quality tier
 (18432/24576 since OT3-958, against upstream's 40960 end), and each weather scales it (Foggy, Ashstorm, Blizzard, ...), so a weather's

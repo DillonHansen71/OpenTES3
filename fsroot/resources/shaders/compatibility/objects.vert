@@ -161,7 +161,14 @@ void main(void)
 #endif
 
 #if @normalMap
+#if @normalMapFollowsDiffuse
+    // OT3-1242 (WF0): a normal map the ShaderVisitor added for a diffuse that scrolls (a NIF
+    // UVController: waterfalls, lava, force fields) has no TexMat of its own: it reads the
+    // diffuse's animated coordinates, so the relief flows with the colour.
+    normalMapUV = diffuseMapUV;
+#else
     normalMapUV = (gl_TextureMatrix[@normalMapUV] * gl_MultiTexCoord@normalMapUV).xy;
+#endif
 #endif
 
 #if @bumpMap
@@ -169,7 +176,11 @@ void main(void)
 #endif
 
 #if @specularMap
+#if @specularMapFollowsDiffuse
+    specularMapUV = diffuseMapUV; // OT3-1242: an added specular map scrolls with its diffuse
+#else
     specularMapUV = (gl_TextureMatrix[@specularMapUV] * gl_MultiTexCoord@specularMapUV).xy;
+#endif
 #endif
 
 #if @glossMap

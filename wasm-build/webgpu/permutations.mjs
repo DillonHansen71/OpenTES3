@@ -40,6 +40,7 @@ export const GLOBAL_DEFINES = {
   forcePPL: '0', clamp: '1', preLightEnv: '0', radialFog: '0', exponentialFog: '0', reverseZ: '0',
   waterRefraction: '0', classicFalloff: '1', skyBlending: '0', disableNormals: '1', useGPUShader4: '0',
   glowMap: '0', glowMapUV: '0', // OT3-1170
+  normalMapFollowsDiffuse: '0', specularMapFollowsDiffuse: '0', // OT3-1242
   useOVR_multiview: '0', distorionRTRatio: '0', numViews: '1', particle: '0', particlePointLighting: '1', useGLES: '0', sceneDither: '0', weatherLight: '0',
   // ShadowManager::getShadowDefines (shadow.cpp): enable shadows = true, number of shadow maps = 1
   // (low; mid and high write 2 since OT3-1048: GLOBAL_DEFINE_SETS below expands both),
@@ -91,10 +92,13 @@ const normalsRT = () => (normalsRTMemo ??= webSupportsNormalsRT());
 
 export function materialDefines({ maps = { diffuseMap: 0 }, alphaFunc = GL.ALWAYS, additive = false, alphaBlend = false,
   particle = false, simpleLighting = false, soft = false, a2c = false, diffuseParallax = false, parallax = false,
-  reconstructNormalZ = false, particleOcclusion = false } = {}) {
+  reconstructNormalZ = false, particleOcclusion = false, normalFollows = false, specularFollows = false } = {}) {
   const d = {};
   for (const t of TEXTURES) { d[t] = '0'; d[t + 'UV'] = '0'; }
   for (const [t, uv] of Object.entries(maps)) { d[t] = '1'; d[t + 'UV'] = String(uv); }
+  // OT3-1242 (WF0): createProgram's mapFollowsDiffuse, on every ShaderVisitor key.
+  d.normalMapFollowsDiffuse = normalFollows ? '1' : '0';
+  d.specularMapFollowsDiffuse = specularFollows ? '1' : '0';
   d.diffuseParallax = diffuseParallax ? '1' : '0';
   d.parallax = parallax ? '1' : '0';
   d.reconstructNormalZ = reconstructNormalZ ? '1' : '0';
@@ -188,6 +192,12 @@ export const SKY_TEXMAT = { textureMatrixUniforms: '0' };
 // A UVController covers every texture on its UV set, so all the material's units are listed.
 // OT3-963: the materials the distortion bin's DISTORTION 1 variant is baked for (permutations()).
 export const DISTORTION_MATERIALS = ['diffuse', 'alpha-tested', 'alpha-blended', 'additive'];
+export const OBJECT_FOLLOW_MATERIALS = {
+  'diffuse+auto normal': { maps: { diffuseMap: 0, normalMap: 1 }, normalFollows: true },
+  'diffuse+auto specular': { maps: { diffuseMap: 0, specularMap: 1 }, specularFollows: true },
+  'diffuse+auto normal+specular': { maps: { diffuseMap: 0, normalMap: 1, specularMap: 2 }, normalFollows: true, specularFollows: true },
+  'additive+auto normal': { maps: { diffuseMap: 0, normalMap: 1 }, alphaBlend: true, additive: true, normalFollows: true },
+};
 export const OBJECT_TEXMAT_MATERIALS = ['diffuse', 'diffuse+glow', 'alpha-tested', 'alpha-blended', 'alpha-blended+tested', 'additive', 'diffuse+normal'];
 export function texMatUnits(defines) {
   const units = new Set();
@@ -224,6 +234,9 @@ export function permutations() {
     const d = materialDefines(OBJECT_MATERIALS[label]);
     program('objects', { ...d, textureMatrixUniforms: texMatUnits(d) }, `objects ${label} (UV animated)`);
   }
+  // OT3-1242 (WF0): an auto normal / specular map (its own unit, no TexMat) under a scrolling diffuse
+  // reads the diffuse's coordinates; only the diffuse's unit is listed.
+  for (const [label, m] of Object.entries(OBJECT_FOLLOW_MATERIALS)) program('objects', { ...materialDefines(m), textureMatrixUniforms: '0' }, `objects ${label} (follows a scrolling diffuse)`);
   // objects.frag imports two StateSet defines (#pragma import_defines(FORCE_OPAQUE, DISTORTION)),
   // which OSG inserts after the expansion (withOsgDefines): the character preview sets
   // FORCE_OPAQUE 1 on its root and 0 on blended parts (characterpreview.cpp:141, :252). The

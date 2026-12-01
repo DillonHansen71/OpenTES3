@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { withPageFns } from './pagecut';
+import { tmpDir } from './tmpdirs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
@@ -109,7 +110,7 @@ test('OT3-1170: the WebGPU permutations carry the glow (alone, with a normal map
   assert.notEqual(d.glowMapUV, d.envMapUV, 'the shine and the glow on two units');
   assert.equal(m.materialDefines({}).glowMap, '0');
   try { m.buildExpander(); } catch (e) { t.skip(`no host expander: ${(e as Error).message.split('\n')[0]}`); return; }
-  const x = m.expandAll([['objects.frag', d, 'both', []], ['objects.vert', d, 'bothv', []], ['objects.frag', m.materialDefines({}), 'plain', []]]);
+  const x = m.expandAll([['objects.frag', d, 'both', []], ['objects.vert', d, 'bothv', []], ['objects.frag', m.materialDefines({}), 'plain', []]], undefined, tmpDir('expand-'));
   assert.deepEqual(x.failed, []);
   const src = (label: string) => x.sources.find((s: Any) => s.labels.includes(label))!.source as string;
   const f = src('both');

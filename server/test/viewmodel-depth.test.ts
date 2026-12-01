@@ -9,10 +9,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { srcMatch, srcNoMatch } from './srcassert';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { withPageFns } from './pagecut';
+import { tmpDir } from './tmpdirs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
@@ -33,7 +35,7 @@ function mainBody(src: string): string {
 test('OT3-1185: objects.vert (both trees) declares viewmodelDepth and moves z last, after every use of gl_Position', opts, () => {
   for (const p of TREES) {
     const src = read(p);
-    assert.match(src, /^uniform vec2 viewmodelDepth;$/m, p);
+    srcMatch(src, /^uniform vec2 viewmodelDepth;$/m, p);
     const body = mainBody(src).trimEnd();
     assert.ok(body.endsWith(LINE), `${p}: the depth move is the last statement of main`);
     const before = body.slice(0, body.length - LINE.length);
@@ -53,7 +55,7 @@ function cppValues(): (enabled: boolean, reverseZ: boolean) => [number, number] 
   const fn = /osg::Vec2f viewmodelDepthOf\(bool enabled, bool reverseZ\)\s*\{([\s\S]*?)\n    \}/.exec(src);
   assert.ok(fn, 'npcanimation.cpp defines viewmodelDepthOf');
   const body = fn[1]!;
-  assert.match(body, /if \(!enabled\)\s*return osg::Vec2f\(0\.f, 0\.f\);/);
+  srcMatch(body, /if \(!enabled\)\s*return osg::Vec2f\(0\.f, 0\.f\);/);
   const on = /return osg::Vec2f\(([-0-9.]+)f, reverseZ \? ([-0-9.]+)f : ([-0-9.]+)f\);/.exec(body);
   assert.ok(on, 'the enabled values');
   return (enabled, reverseZ) => (!enabled ? [0, 0] : [Number(on[1]), Number(reverseZ ? on[2] : on[3])]);
@@ -89,15 +91,15 @@ test('OT3-1185: the arms land in the front 1% of the depth range, standard and r
 });
 
 test('OT3-1185: every root that draws the objects shader resets viewmodelDepth to (0, 0); the first-person root sets it on the web', opts, () => {
-  assert.match(read('openmw/apps/openmw/mwrender/renderingmanager.cpp'), /sceneRoot->getOrCreateStateSet\(\)->addUniform\(new osg::Uniform\("viewmodelDepth", osg::Vec2f\(0\.f, 0\.f\)\)\);/);
-  assert.match(read('openmw/apps/openmw/mwrender/characterpreview.cpp'), /addUniform\(new osg::Uniform\("viewmodelDepth", osg::Vec2f\(0\.f, 0\.f\)\)\)/);
+  srcMatch(read('openmw/apps/openmw/mwrender/renderingmanager.cpp'), /sceneRoot->getOrCreateStateSet\(\)->addUniform\(new osg::Uniform\("viewmodelDepth", osg::Vec2f\(0\.f, 0\.f\)\)\);/);
+  srcMatch(read('openmw/apps/openmw/mwrender/characterpreview.cpp'), /addUniform\(new osg::Uniform\("viewmodelDepth", osg::Vec2f\(0\.f, 0\.f\)\)\)/);
   const npc = read('openmw/apps/openmw/mwrender/npcanimation.cpp');
   const bin = npc.slice(npc.indexOf('void NpcAnimation::setRenderBin()'), npc.indexOf('osg::Vec2f viewmodelDepthOf'));
-  assert.match(bin, /#ifdef __EMSCRIPTEN__[\s\S]*addUniform\(new osg::Uniform\("viewmodelDepth",\s*viewmodelDepthOf\(Settings::camera\(\)\.mWebViewmodelDepth, SceneUtil::AutoDepth::isReversed\(\)\)\)\);[\s\S]*#endif/);
-  assert.match(bin, /setRenderBinToInherit\(\);\s*stateset->removeUniform\("viewmodelDepth"\);/, 'leaving first person drops it');
+  srcMatch(bin, /#ifdef __EMSCRIPTEN__[\s\S]*addUniform\(new osg::Uniform\("viewmodelDepth",\s*viewmodelDepthOf\(Settings::camera\(\)\.mWebViewmodelDepth, SceneUtil::AutoDepth::isReversed\(\)\)\)\);[\s\S]*#endif/);
+  srcMatch(bin, /setRenderBinToInherit\(\);\s*stateset->removeUniform\("viewmodelDepth"\);/, 'leaving first person drops it');
   // A rebuilt first-person root (updateNpcBase) gets it too.
   const base = npc.slice(npc.indexOf('mObjectRoot->setNodeMask(Mask_FirstPerson);'));
-  assert.match(base.slice(0, 900), /viewmodelDepthOf\(Settings::camera\(\)\.mWebViewmodelDepth/);
+  srcMatch(base.slice(0, 900), /viewmodelDepthOf\(Settings::camera\(\)\.mWebViewmodelDepth/);
 });
 
 /** The page's settings block, run as the page runs it (webgfxsettings.test.ts runs the same slice). */
@@ -113,11 +115,11 @@ function pageCfg(search: string): string {
 const section = (cfg: string, name: string) => { const a = cfg.indexOf(`[${name}]\n`); const b = cfg.indexOf('\n[', a + 1); return cfg.slice(a, b < 0 ? undefined : b); };
 
 test('OT3-1185: [Camera] web viewmodel depth defaults on; ?vmdepth=0/1 writes it for the A/B, nothing without it', opts, () => {
-  assert.match(read('openmw/files/settings-default.cfg'), /\[Camera\][\s\S]*?\nweb viewmodel depth = true\n[\s\S]*?\[Cells\]/);
-  assert.match(read('openmw/components/settings/categories/camera.hpp'), /SettingValue<bool> mWebViewmodelDepth\{ mIndex, "Camera", "web viewmodel depth" \};/);
-  assert.doesNotMatch(pageCfg('?tier=high'), /web viewmodel depth/);
-  assert.match(section(pageCfg('?tier=high&vmdepth=0'), 'Camera'), /^web viewmodel depth = false$/m);
-  assert.match(section(pageCfg('?tier=high&vmdepth=1'), 'Camera'), /^web viewmodel depth = true$/m);
+  srcMatch(read('openmw/files/settings-default.cfg'), /\[Camera\][\s\S]*?\nweb viewmodel depth = true\n[\s\S]*?\[Cells\]/);
+  srcMatch(read('openmw/components/settings/categories/camera.hpp'), /SettingValue<bool> mWebViewmodelDepth\{ mIndex, "Camera", "web viewmodel depth" \};/);
+  srcNoMatch(pageCfg('?tier=high'), /web viewmodel depth/);
+  srcMatch(section(pageCfg('?tier=high&vmdepth=0'), 'Camera'), /^web viewmodel depth = false$/m);
+  srcMatch(section(pageCfg('?tier=high&vmdepth=1'), 'Camera'), /^web viewmodel depth = true$/m);
 });
 
 test('OT3-1185: the host expansion of objects.vert (what WebGL2 compiles and the WGSL bake translates) moves z', { ...opts, timeout: 300_000 }, async (t) => {
@@ -125,9 +127,9 @@ test('OT3-1185: the host expansion of objects.vert (what WebGL2 compiles and the
   if (!existsSync(PERMS)) { t.skip('no permutations.mjs'); return; }
   const m: Any = await import(PERMS);
   try { m.buildExpander(); } catch (e) { t.skip(`no host expander: ${(e as Error).message.split('\n')[0]}`); return; }
-  const x = m.expandAll([['objects.vert', m.materialDefines({}), 'objects', []]]);
+  const x = m.expandAll([['objects.vert', m.materialDefines({}), 'objects', []]], undefined, tmpDir('expand-'));
   assert.deepEqual(x.failed, []);
   const src = x.sources[0].source as string;
-  assert.match(src, /^uniform vec2 viewmodelDepth;$/m);
+  srcMatch(src, /^uniform vec2 viewmodelDepth;$/m);
   assert.ok(src.includes(LINE));
 });
