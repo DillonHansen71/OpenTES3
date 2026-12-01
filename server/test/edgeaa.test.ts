@@ -365,6 +365,38 @@ test('s1068 HUD check: HUD pixels that change with the pass fail it; a pixel-exa
   srcMatch(hidden.reason, /HUD pixels found/);
 });
 
+test('OT3-1289 (AA2): the HUD mask is the static widgets; scene motion between shown and hidden is not HUD', wb, async () => {
+  const m = await lib();
+  const W = 160, H = 100;
+  const inHud = (x: number, y: number) => x >= 4 && x < 60 && y >= 70 && y < 94;
+  const inNpc = (x: number, y: number, t: number) => x >= 20 + t * 12 && x < 30 + t * 12 && y >= 30 && y < 60; // a mover mid-screen
+  const frame = (hud: boolean, t: number, aa: boolean, blur = false) => {
+    const base = aa ? smooth(W, H) : jagged(W, H);
+    const out = { width: W, height: H, data: Uint8Array.from(base.data) };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let v = -1;
+      if (inNpc(x, y, t)) v = 250;
+      if (hud && inHud(x, y)) { v = x === 4 || y === 70 ? 255 : 10; if (blur && (x === 5 || y === 71)) v = 120; }
+      if (v >= 0) { const o = (y * W + x) * 4; out.data[o] = out.data[o + 1] = out.data[o + 2] = v; }
+    }
+    return out;
+  };
+  // The NPC moves between every frame; the HUD does not; the pass leaves the HUD alone.
+  const f = { hudOn: frame(true, 0, true), hudOff: frame(true, 1, false), bareOff: frame(false, 2, false), hudOff2: frame(true, 3, false), bareOff2: frame(false, 4, false), bareOn: frame(false, 5, true) };
+  const t = { ...m.HUD_CHECK, minMask: 100 };
+  const old = m.hudCheck({ hudOn: f.hudOn, hudOff: f.hudOff, bareOn: f.bareOn, bareOff: f.bareOff }, t);
+  assert.equal(old.ok, false, `without the second pair the mover is in the mask: ${old.maskPx} px, ${old.changedPx} changed`);
+  const ok = m.hudCheck(f, t);
+  assert.equal(ok.ok, true, ok.reason);
+  assert.equal(ok.changedPx, 0);
+  assert.ok(ok.maskPx >= 56 * 24 - 60 && ok.maskPx <= 56 * 24, `the mask is the widget: ${ok.maskPx}`);
+  // A blurred HUD still fails.
+  const bad = m.hudCheck({ ...f, hudOn: frame(true, 0, true, true) }, t);
+  assert.equal(bad.ok, false);
+  srcMatch(bad.reason, /the GUI is anti-aliased/);
+  assert.equal(m.HUD_CHECK.maxShare, 0.02);
+});
+
 test('s1068 zoom and cost: the crop lands on the edge; the cost is on (both windows) against off', wb, async () => {
   const m = await lib();
   const off = jagged(320, 180), on = smooth(320, 180);
@@ -394,6 +426,7 @@ test('s1068 scenario: toggles the pass live through pp:, checks the HUD with Tog
   srcMatch(s, /await toggle\(c, PP_ON\)/);
   srcMatch(s, /runLine\(ctx, c, 'fargoth', 'ToggleMenus'\)/);
   srcMatch(s, /edgeChange\(b\.img, a\.img, \{ back \}\)/, 'OT3-1283: still pixels only');
+  srcMatch(s, /hudCheck\(\{ hudOn, hudOff, bareOn, bareOff, hudOff2, bareOff2 \}\)/, 'OT3-1289');
   srcMatch(s, /&postaa=0/);
   srcMatch(s, /POST_NO_MODULE_RE/);
   srcMatch(read('wasm-build', 'mp-scenarios', 'JOURNEY.md'), /^\| s1068 \| s1068-edge-aa\.mjs \|/m);

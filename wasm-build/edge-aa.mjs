@@ -194,24 +194,36 @@ export function edgeChange(off, on, { changed = CHANGE.changed, edge = CHANGE.ed
 }
 
 /**
- * The HUD stays pixel-exact. Four frames of one pose: the HUD shown with the pass on and off, the
- * HUD hidden (ToggleMenus) with the pass on and off. The HUD's pixels are where showing it changed
- * the frame strongly (|hudOff - bareOff| >= `hud`); of those, the ones whose scene did not change
- * with the pass (|bareOn - bareOff| <= `still`) must not change between hudOn and hudOff either
- * (<= `still`): a change there is the pass reaching the GUI (text and bars blurred).
- * Returns { maskPx, changedPx, share, ok, reason }.
+ * The HUD stays pixel-exact. Frames of one pose: the HUD shown with the pass on and off, the HUD
+ * hidden (ToggleMenus) with the pass on and off, and (OT3-1289, AA2) a SECOND shown/hidden pair with
+ * the pass off, a couple of seconds after the first (`hudOff2`, `bareOff2`).
+ * The mask is the STATIC widgets only: a pixel where showing the HUD changed the frame strongly
+ * (|hudOff - bareOff| >= `hud`) in BOTH pairs, and the two shown frames agree (|hudOff - hudOff2| <=
+ * `still`). A pixel where the scene moved between the shown and the hidden frame (an NPC, the water)
+ * differs shown-against-hidden once but not in the same way twice, so it is not a widget; release 5
+ * counted 890 such pixels as "HUD" and failed a GUI that was pixel-exact. Of the mask, the pixels
+ * whose scene did not change with the pass (|bareOn - bareOff| <= `still`) must not change between
+ * hudOn and hudOff either (<= `still`): a change there is the pass reaching the GUI.
+ * `maxShare` is 2%: the widgets' translucent borders over moving water change 1-2% on their own.
+ * Without the second pair the mask is the old one (moving scene included). Returns { maskPx,
+ * changedPx, share, ok, reason }.
  */
-export const HUD_CHECK = { hud: 24, still: 2, maxShare: 0.01, minMask: 500 };
-export function hudCheck({ hudOn, hudOff, bareOn, bareOff }, t = HUD_CHECK) {
+export const HUD_CHECK = { hud: 24, still: 2, maxShare: 0.02, minMask: 500 };
+export function hudCheck({ hudOn, hudOff, bareOn, bareOff, hudOff2 = null, bareOff2 = null }, t = HUD_CHECK) {
   const imgs = [hudOn, hudOff, bareOn, bareOff];
   if (imgs.some((x) => !x)) return { ok: false, reason: 'a frame is missing', maskPx: 0, changedPx: 0, share: null };
-  if (imgs.some((x) => x.width !== hudOn.width || x.height !== hudOn.height)) return { ok: false, reason: 'the frames differ in size', maskPx: 0, changedPx: 0, share: null };
+  const second = hudOff2 && bareOff2 ? [hudOff2, bareOff2] : [];
+  if ([...imgs, ...second].some((x) => x.width !== hudOn.width || x.height !== hudOn.height)) return { ok: false, reason: 'the frames differ in size', maskPx: 0, changedPx: 0, share: null };
   const n = hudOn.width * hudOn.height;
   const dmax = (p, q, o) => Math.max(Math.abs(p[o] - q[o]), Math.abs(p[o + 1] - q[o + 1]), Math.abs(p[o + 2] - q[o + 2]));
   let mask = 0, changed = 0;
   for (let i = 0; i < n; i++) {
     const o = i * 4;
     if (dmax(hudOff.data, bareOff.data, o) < t.hud) continue; // not the HUD
+    if (second.length) {
+      if (dmax(hudOff2.data, bareOff2.data, o) < t.hud) continue; // not the HUD the second time: the scene moved
+      if (dmax(hudOff.data, hudOff2.data, o) > t.still) continue; // the shown frames differ: not a static widget
+    }
     if (dmax(bareOn.data, bareOff.data, o) > t.still) continue; // the scene under it moved with the pass
     mask++;
     if (dmax(hudOn.data, hudOff.data, o) > t.still) changed++;

@@ -30,8 +30,9 @@
 //   changed pixels (edgeChange: on edges, not flat texture), a zoom of the window it changed most,
 //   4x nearest, off | on (-zoom.png), and the cost (viewCost; costSummary per tier).
 //   THE HUD (first tier, first view): with the HUD shown, the pass on and off; then the HUD hidden
-//   (ToggleMenus) and the same two; the HUD's own pixels must not change with the pass
-//   (edge-aa.mjs hudCheck: the GUI is drawn after the chain, so text and bars stay sharp).
+//   (ToggleMenus) and a second shown/hidden pair 2 s later (OT3-1289: the mask is the static widgets
+//   only, not the scene that moved between frames); the HUD's own pixels must not change with the
+//   pass (edge-aa.mjs hudCheck: the GUI is drawn after the chain, so text and bars stay sharp).
 //   OT3-1283: "texture softened" counts still flat pixels only (the back frame says which moved;
 //   FLAT_CHANGE_MAX 0.04, the note's recommendation, a look call).
 //   THE SWITCH (EDGEAA_SWITCH, default on): one more boot with ?postaa=0 must load the chain with
@@ -131,7 +132,11 @@ export default async function run(ctx) {
     return decodePng(readFileSync(join(OUT, file)));
   };
 
-  /** The HUD check at the current pose (HUD shown on entry, hidden on return; the pass on on both ends). */
+  /**
+   * The HUD check at the current pose (HUD shown on entry, hidden on return; the pass on on both
+   * ends). OT3-1289: two shown/hidden pairs with the pass off, 2 s apart, so the mask holds the
+   * static widgets only (hudCheck).
+   */
   async function checkHud(c, tier) {
     const f = (k) => `${R}-${tier}-hud-${k}.png`;
     const hudOn = await shotPng(c, f('shown-on'));
@@ -140,13 +145,21 @@ export default async function run(ctx) {
     await runLine(ctx, c, 'fargoth', 'ToggleMenus');
     await ctx.sleep(1500);
     const bareOff = await shotPng(c, f('hidden-off'));
+    await ctx.sleep(2000);
+    await runLine(ctx, c, 'fargoth', 'ToggleMenus');
+    await ctx.sleep(1500);
+    const hudOff2 = await shotPng(c, f('shown-off2'));
+    await runLine(ctx, c, 'fargoth', 'ToggleMenus');
+    await ctx.sleep(1500);
+    const bareOff2 = await shotPng(c, f('hidden-off2'));
     await toggle(c, PP_ON);
     const bareOn = await shotPng(c, f('hidden-on'));
-    const r = hudCheck({ hudOn, hudOff, bareOn, bareOff });
-    ctx.log(`HUD [${R}]: ${r.maskPx} HUD pixels, ${r.changedPx} changed with the pass${r.ok ? ': pixel-exact' : ` -- ${r.reason}`}`);
+    const r = hudCheck({ hudOn, hudOff, bareOn, bareOff, hudOff2, bareOff2 });
+    ctx.log(`HUD [${R}]: ${r.maskPx} static HUD pixels, ${r.changedPx} changed with the pass${r.ok ? ': pixel-exact' : ` -- ${r.reason}`}`);
     if (!r.ok) failures.push(`HUD: ${r.reason}`);
-    return { ...r, files: ['shown-on', 'shown-off', 'hidden-off', 'hidden-on'].map(f) };
+    return { ...r, files: ['shown-on', 'shown-off', 'hidden-off', 'shown-off2', 'hidden-off2', 'hidden-on'].map(f) };
   }
+
 
   async function doView(c, tier, v) {
     const row = { tier, key: v.key, what: v.what, look: v.look };
