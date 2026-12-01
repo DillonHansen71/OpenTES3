@@ -34,6 +34,7 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include "webshadowfit.hpp"
 #endif
 
 #include <components/misc/constants.hpp>
@@ -2133,61 +2134,33 @@ bool MWShadowTechnique::computeShadowCameraSettings(Frustum& frustum, LightData&
         else
         {
 #ifdef __EMSCRIPTEN__
-            // Fixed-size base ortho: fit X/Y to a square that encloses the frustum-corner box so
-            // the ortho SIZE is invariant to camera orientation (keeps the light-clip scale stable
-            // so the per-cascade texel snap below is consistent frame to frame), then snap the
-            // center to whole shadow-map texels to stop sub-texel crawl.
+            // OT3-1415: a view-independent, world-anchored base ortho (webshadowfit.hpp). The size
+            // is the frustum's bounding sphere (unchanged by turning), pow2 and grow-only latched
+            // per VIEW camera (main / water-reflection / local-map each keep their own, or the
+            // auxiliary passes would inflate the main view's every frame). The texel snap is taken
+            // on frustum.center's WORLD coordinate along the fixed light basis: the old snap was
+            // relative to frustum.center, which moves when the player only turns, so the grid slid
+            // sub-texel with every degree of yaw (the swim the maintainer saw on release 8).
             {
-                double cx = 0.5 * (xMin + xMax);
-                double cy = 0.5 * (yMin + yMax);
-                double half = 0.5 * osg::maximum(xMax - xMin, yMax - yMin);
-                if (half <= 0.0) half = 1.0;
-                // Quantize the ortho half-size to the next power of two so texelSize is INVARIANT to
-                // the frustum box shrinking/growing as the camera yaws/pitches. If half varied
-                // continuously, texelSize varied with it and the per-texel center snap below shifted
-                // every frame — the shadow "crawl"/swim. With a fixed texelSize the snap keeps the
-                // shadow map locked to whole-texel positions as the camera moves.
-                half = std::pow(2.0, std::ceil(std::log2(half)));
-                // Grow-only: even the pow2 step still jumps 2x whenever the frustum box crosses a
-                // boundary as the camera yaws (and oscillates if it hovers near one) — each jump
-                // doubles/halves texelSize and slides the whole shadow grid = the residual swim.
-                // Latch half to its running maximum so texelSize becomes constant after the first
-                // frames and the grid stays locked. Cost: shadows a touch softer (slightly oversized
-                // ortho); benefit: no orientation-driven texel-size changes.
-                // KEYED PER VIEW CAMERA (main / water-reflection / local-map): a single shared latch
-                // let the reflection & localmap passes — which cull the scene from a different
-                // viewpoint every frame — inflate the main view's half, so texelSize (hence the
-                // whole snapped shadow grid) shifted each frame = swim on ALL geometry, worst with
-                // water reflection enabled. Per-view keying gives each pass its own stable max.
+                double radius = 0.0;
+                for (const osg::Vec3d& corner : frustum.corners)
+                    radius = osg::maximum(radius, (corner - frustum.center).length());
                 static std::map<const osg::Camera*, double> sStableBaseHalf;
                 double& stableBase = sStableBaseHalf[_emsLatchViewCamera];
-                if (half < stableBase)
-                    half = stableBase;
-                else
-                    stableBase = half;
-                double mapRes = static_cast<double>(settings->getTextureSize().x());
-                if (mapRes < 1.0) mapRes = 1024.0;
-                double texelSize = (2.0 * half) / mapRes;
+                const SceneUtil::WebShadowFit::Ortho o = SceneUtil::WebShadowFit::fit(frustum.center * lightSide, frustum.center * lightUp, 0.0, 0.0,
+                    radius, static_cast<double>(settings->getTextureSize().x()), stableBase);
 #ifdef OMW_TEST_HOOKS
-                _webBaseHalf = half; // OT3-1105: window.__omwShadowStats width/texel
+                _webBaseHalf = o.half; // OT3-1105: window.__omwShadowStats width/texel
 #endif
-                double cxRaw = cx, cyRaw = cy;
-                if (texelSize > 0.0)
-                {
-                    cx = std::floor(cx / texelSize) * texelSize;
-                    cy = std::floor(cy / texelSize) * texelSize;
-                }
                 if (getenv("OMW_SHADOW_DEBUG"))
                 {
                     static int sDbgBase = 0;
                     if ((sDbgBase++ % 6) == 0)
-                        OSG_NOTICE << "[shadowdbg BASE] cam=" << _emsLatchViewCamera
-                            << " half=" << half << " texel=" << texelSize
-                            << " cxRaw=" << cxRaw << " cxSnap=" << cx
-                            << " cyRaw=" << cyRaw << " cySnap=" << cy << std::endl;
+                        OSG_NOTICE << "[shadowdbg BASE] cam=" << _emsLatchViewCamera << " half=" << o.half
+                                   << " texel=" << o.texel << " x=" << o.xMin << " y=" << o.yMin << std::endl;
                 }
-                xMin = cx - half; xMax = cx + half;
-                yMin = cy - half; yMax = cy + half;
+                xMin = o.xMin; xMax = o.xMax;
+                yMin = o.yMin; yMax = o.yMax;
             }
 #endif
             projectionMatrix.makeOrtho(xMin,xMax, yMin, yMax,0.0,zMax-zMin);
