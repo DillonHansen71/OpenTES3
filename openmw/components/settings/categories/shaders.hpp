@@ -1,3 +1,5 @@
+// Modified by Virtastic (https://virtastic.app) for OpenTES3, 2025-2026.
+// See WASM_ADAPTATIONS.md at the repository root for details of the changes.
 #ifndef OPENMW_COMPONENTS_SETTINGS_CATEGORIES_SHADERS_H
 #define OPENMW_COMPONENTS_SETTINGS_CATEGORIES_SHADERS_H
 
@@ -30,6 +32,9 @@ namespace Settings
         SettingValue<std::string> mSpecularMapPattern{ mIndex, "Shaders", "specular map pattern" };
         SettingValue<std::string> mTerrainSpecularMapPattern{ mIndex, "Shaders", "terrain specular map pattern" };
         SettingValue<bool> mApplyLightingToEnvironmentMaps{ mIndex, "Shaders", "apply lighting to environment maps" };
+        // OT3-1170 (G1): the enchantment glow is its own texture slot (glowMap), added after lighting
+        // (an emission). false = the old envMap slot, lit like a reflection (the A/B, page ?glowlit=1).
+        SettingValue<bool> mEnchantGlowEmissive{ mIndex, "Shaders", "enchant glow emissive" };
         SettingValue<bool> mClusteredLighting{ mIndex, "Shaders", "clustered lighting" };
         SettingValue<bool> mClassicFalloff{ mIndex, "Shaders", "classic falloff" };
         SettingValue<bool> mMatchSunlightToSun{ mIndex, "Shaders", "match sunlight to sun" };

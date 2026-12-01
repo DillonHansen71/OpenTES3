@@ -288,8 +288,9 @@ namespace Shader
     // This list is used both for detecting known texture types (including added normal maps etc.) and setting the
     // shader defines. Normal maps and normal height maps both get sent to the shader as a normal map, so the latter
     // must be detected separately.
+    // OT3-1170: glowMap is the enchantment glow (SceneUtil::addEnchantedGlow), apart from envMap.
     const char* defaultTextures[] = { "diffuseMap", "normalMap", "emissiveMap", "darkMap", "detailMap", "envMap",
-        "specularMap", "decalMap", "bumpMap", "glossMap" };
+        "specularMap", "decalMap", "bumpMap", "glossMap", "glowMap" };
     bool isTextureNameRecognized(std::string_view name)
     {
         if (std::find(std::begin(defaultTextures), std::end(defaultTextures), name) != std::end(defaultTextures))

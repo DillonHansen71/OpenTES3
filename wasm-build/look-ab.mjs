@@ -83,6 +83,8 @@ export const SPOTS = {
   // spawn (clear coast water, enclosure near 0); the snap lands the body on the sea floor, so the
   // eye is under water. If the floor there is shallower than about 2 m, move the spot south.
   harbourdive: { x: -12288, y: -77824, z: 0 },
+  // OT3-1170: the same place, its own spot so the glow boots pose only at their own views.
+  glowfp: { x: -15259, y: -12890, z: 541 },
 };
 
 // OT3-925: where the sun stands at a game hour, as the engine puts it. WeatherManager::update
@@ -183,6 +185,11 @@ export const VIEWS = {
   // (Snell's window and the ring beyond it).
   'dive-floor': { spot: 'harbourdive', yaw: 180.0, pitch: 25.0, what: "diving in Seyda Neen's harbour: the floor ahead and the underwater fog" },
   'dive-up': { spot: 'harbourdive', yaw: 180.0, pitch: -35.0, what: "diving in Seyda Neen's harbour: the surface from below (Snell's window)" },
+  // OT3-1170: the same street at night, an enchanted blade drawn: Fireblade (w_shortsword00, the NIF's
+  // own enviro 01 shine plus the fire glow, which used to replace the shine and turn white) and the
+  // Iron Flamesword (a plain mesh: the glow alone, lit like a reflection before).
+  'fp-glow-fireblade': { spot: 'glowfp', yaw: 0, pitch: 5, hold: { item: 'fireblade', stance: 'weapon' }, what: 'first person at night, Fireblade drawn: the fire glow and the steel shine (OT3-1170)' },
+  'fp-glow-flamesword': { spot: 'glowfp', yaw: 0, pitch: 5, hold: { item: 'iron flamesword', stance: 'weapon' }, what: 'first person at night, an Iron Flamesword drawn: the enchantment glow in the dark (OT3-1170)' },
 };
 const VIEW_ORDER = Object.keys(VIEWS);
 
@@ -567,6 +574,19 @@ export const TICKETS = [
       { name: 'mid-water', tier: 'mid', params: { caustics: 1, uwcolor: 1, foam: 1 }, against: 'mid-wateroff' },
     ],
   },
+  {
+    // OT3-1170 (G1): the enchantment glow in its own slot (glowMap), added after lighting like an
+    // emission. Before = ?glowlit=1 (the env-map slot, lit like a reflection: dark at night, white
+    // and shine-less on Fireblade), after = ?glowlit=0 (the default written explicitly: a boot of
+    // its own). At night (hour 1) on the Balmora street, the blades drawn in first person. For the
+    // person: the glow visible in the dark and coloured, Fireblade's shine between the crests.
+    id: 'OT3-1170', what: 'the enchantment glow as an emission at night (before ?glowlit=1 / after ?glowlit=0)',
+    weather: 'clear', hour: 1, views: ['fp-glow-fireblade', 'fp-glow-flamesword'],
+    variants: [
+      { name: 'high-glowlit1', tier: 'high', params: { glowlit: 1 } },
+      { name: 'high-glowlit0', tier: 'high', params: { glowlit: 0 } },
+    ],
+  },
 ];
 
 /** The checks a variant may ask s990 to fail on (TICKETS `asserts`). */
@@ -628,6 +648,8 @@ export const SETTING_OF = {
   caustics: ['Water', 'web caustics', (v) => (Number(v) === 1 ? 'true' : 'false')],
   uwcolor: ['Water', 'web water colour', (v) => (Number(v) === 1 ? '2' : '0')],
   foam: ['Water', 'web shore foam', (v) => (Number(v) === 1 ? 'true' : 'false')],
+  // OT3-1170: ?glowlit=1 puts the enchantment glow back in the lit env-map slot (the old look), 0 writes the default.
+  glowlit: ['Shaders', 'enchant glow emissive', (v) => (Number(v) === 1 ? 'false' : 'true')],
 };
 
 /** Page switches that write no engine setting, with the values a plan may give them:

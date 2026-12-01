@@ -38,10 +38,21 @@ uniform sampler2D normalMap;
 varying vec2 normalMapUV;
 #endif
 
+#if @envMap || @glowMap
+varying vec2 envMapUV;
+#endif
+
 #if @envMap
 uniform sampler2D envMap;
-varying vec2 envMapUV;
 uniform vec4 envMapColor;
+#endif
+
+#if @glowMap
+// OT3-1170 (G1): the enchantment glow (SceneUtil::addEnchantedGlow), its own slot: added after
+// lighting, an emission, so enchanted loot shimmers in a dark tomb and a NIF's own env-map shine
+// (envMap) keeps its texture and colour.
+uniform sampler2D glowMap;
+uniform vec4 glowMapColor;
 #endif
 
 #if @specularMap
@@ -289,6 +300,17 @@ vec2 screenCoords = gl_FragCoord.xy / screenRes;
 
 #if @emissiveMap
     gl_FragData[0].xyz += texture2D(emissiveMap, emissiveMapUV).xyz;
+#endif
+
+#if @glowMap
+    vec2 glowTexCoordGen = envMapUV;
+#if @normalMap
+    // per-pixel normals, as the env map takes them
+    vec3 gr = reflect(viewVec, viewNormal);
+    float gm = 2.0 * sqrt(gr.x * gr.x + gr.y * gr.y + (gr.z + 1.0) * (gr.z + 1.0));
+    glowTexCoordGen = vec2(gr.x / gm + 0.5, gr.y / gm + 0.5);
+#endif
+    gl_FragData[0].xyz += texture2D(glowMap, glowTexCoordGen).xyz * glowMapColor.xyz;
 #endif
 
     gl_FragData[0] = applyFogAtPos(gl_FragData[0], passViewPos, far);

@@ -1211,6 +1211,8 @@ namespace Shader
             { "forcePPL", "0" },
             { "clamp", "1" },
             { "preLightEnv", "0" },
+            { "glowMap", "0" }, // OT3-1170: a template outside the ShaderVisitor never has the glow
+            { "glowMapUV", "0" },
             { "radialFog", "0" },
             { "exponentialFog", "0" },
             { "reverseZ", "0" },

@@ -3830,6 +3830,12 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
            // - apply lighting to environment maps=true: env-mapped gear (glass armor, enchanted
            //   items) is shaded by scene lighting instead of glowing fullbright in dark rooms.
            'apply lighting to environment maps = true\n' +
+           // OT3-1170 (QA only; nothing is written without the parameter, so the engine default
+           // stands: the enchantment glow in its own slot, added after lighting like an emission, so
+           // enchanted loot shimmers in a dark tomb and a shiny blade keeps its shine): ?glowlit=1
+           // puts it back in the env-map slot, lit like a reflection (the A/B's base), ?glowlit=0
+           // writes the default explicitly.
+           (/[?&]glowlit=([01])(?:&|$)/.test(location.search) ? 'enchant glow emissive = ' + (RegExp.$1 === '1' ? 'false' : 'true') + '\n' : '') +
            // Auto normal/specular map pickup (object + terrain): a NO-OP with retail Morrowind
            // data (it ships no _n/_nh/_spec textures) but makes texture-replacer packs light
            // correctly the moment they're added to the data dir — zero cost until such textures

@@ -28,7 +28,7 @@ varying vec2 emissiveMapUV;
 varying vec2 normalMapUV;
 #endif
 
-#if @envMap
+#if @envMap || @glowMap
 varying vec2 envMapUV;
 #endif
 
@@ -128,11 +128,12 @@ void main(void)
     normalToViewMatrix *= generateTangentSpace(passTangent, passNormal);
 #endif
 
-#if @envMap || !PER_PIXEL_LIGHTING || @shadows_enabled
+#if @envMap || @glowMap || !PER_PIXEL_LIGHTING || @shadows_enabled
     vec3 viewNormal = normalize(gl_NormalMatrix * passNormal);
 #endif
 
-#if @envMap
+#if @envMap || @glowMap
+    // OT3-1170: the enchantment glow (glowMap) takes the same sphere map coordinates.
     vec3 viewVec = normalize(viewPos.xyz);
     vec3 r = reflect( viewVec, viewNormal );
     float m = 2.0 * sqrt( r.x*r.x + r.y*r.y + (r.z+1.0)*(r.z+1.0) );

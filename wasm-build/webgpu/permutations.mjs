@@ -39,6 +39,7 @@ export const GLOBAL_DEFINES = {
   // Shader::getDefaultDefines (shadermanager.cpp)
   forcePPL: '0', clamp: '1', preLightEnv: '0', radialFog: '0', exponentialFog: '0', reverseZ: '0',
   waterRefraction: '0', classicFalloff: '1', skyBlending: '0', disableNormals: '1', useGPUShader4: '0',
+  glowMap: '0', glowMapUV: '0', // OT3-1170
   useOVR_multiview: '0', distorionRTRatio: '0', numViews: '1', particle: '0', particlePointLighting: '1', useGLES: '0', sceneDither: '0', weatherLight: '0',
   // ShadowManager::getShadowDefines (shadow.cpp): enable shadows = true, number of shadow maps = 1
   // (low; mid and high write 2 since OT3-1048: GLOBAL_DEFINE_SETS below expands both),
@@ -77,7 +78,8 @@ Object.assign(GLOBAL_DEFINES, {
 });
 
 const STEREO = { useOVR_multiview: '0', numViews: '1' }; // Stereo::shaderStereoDefines, no multiview on the web
-const TEXTURES = ['diffuseMap', 'normalMap', 'emissiveMap', 'darkMap', 'detailMap', 'envMap', 'specularMap', 'decalMap', 'bumpMap', 'glossMap'];
+// OT3-1170: glowMap is the enchantment glow's own slot (shadervisitor.cpp defaultTextures).
+const TEXTURES = ['diffuseMap', 'normalMap', 'emissiveMap', 'darkMap', 'detailMap', 'envMap', 'specularMap', 'decalMap', 'bumpMap', 'glossMap', 'glowMap'];
 
 // ShaderVisitor::createProgram (shadervisitor.cpp:608-803) for one material. `maps` is
 // { name: uvSet }. GL_EXT_gpu_shader4 counts as supported on WebGL2 (OSG reports GL 3.0 for
@@ -140,6 +142,16 @@ export const OBJECT_MATERIALS = {
   'diffuse+env': { maps: { diffuseMap: 0, envMap: 0 } },
   'diffuse+env+bump': { maps: { diffuseMap: 0, envMap: 0, bumpMap: 0 } },
   'diffuse+gloss': { maps: { diffuseMap: 0, glossMap: 0 } },
+  // OT3-1170 (G1): the enchantment glow (SceneUtil::addEnchantedGlow) on the lowest unused unit:
+  // enchanted gear and items, the spell-cast flash on an actor, enchanted projectiles; with a
+  // normal map (a replacer), and beside a NIF's own env-map shine (enviro 01: Fireblade, the
+  // staves, the silver claymores) where the two used to share the envMap slot.
+  'diffuse+enchant': { maps: { diffuseMap: 0, glowMap: 1 } },
+  'untextured+enchant': { maps: { glowMap: 0 } },
+  'diffuse+normal+enchant': { maps: { diffuseMap: 0, normalMap: 0, glowMap: 1 } },
+  'diffuse+env+enchant': { maps: { diffuseMap: 0, envMap: 1, glowMap: 2 } },
+  'alpha-tested+enchant': { maps: { diffuseMap: 0, glowMap: 1 }, alphaFunc: GL.GEQUAL },
+  'alpha-blended+enchant': { maps: { diffuseMap: 0, glowMap: 1 }, alphaBlend: true },
   'diffuse+dark+detail+decal': { maps: { diffuseMap: 0, darkMap: 1, detailMap: 2, decalMap: 0 } },
   'alpha-tested': { alphaFunc: GL.GEQUAL },
   'alpha-tested+a2c': { alphaFunc: GL.GEQUAL, a2c: true },

@@ -174,6 +174,16 @@ and a blade sank into any wall within its reach. `objects.vert` now moves `gl_Po
 the depth range that the world reaches only inside 1.01 x the near clip. Both renderers (the WGSL
 is generated from the same source). `[Camera] web viewmodel depth` (page `?vmdepth=0`) turns it off.
 
+### The enchantment glow as an emission (OT3-1170)
+`SceneUtil::addEnchantedGlow` put the glow on as `envMap`/`envMapColor`, the names the NIF loader
+gives Bethesda's sphere-map shine. The web lights env maps (`apply lighting to environment maps`),
+so the glow was multiplied by the room's light (invisible in a dark tomb), and on a shiny mesh
+(Fireblade, the staves) it replaced the shine and took the NIF's white colour. The glow now has its
+own slot, `glowMap`/`glowMapColor` (`shadervisitor.cpp` defaultTextures, `getDefaultDefines`),
+sphere-mapped like the env map and added after lighting in `objects.frag`. `[Shaders] enchant glow
+emissive` (page `?glowlit=1`) restores the old slot. WebGPU: `permutations.mjs` carries the glow
+materials.
+
 ### Distant land fog clipped to the view distance
 The page writes one `[Fog] distant land fog start/end` reference for every quality tier
 (18432/24576 since OT3-958, against upstream's 40960 end), and each weather scales it (Foggy, Ashstorm, Blizzard, ...), so a weather's
@@ -601,6 +611,9 @@ needs a surface vanilla Lua does not expose; no upstream file is patched for the
 - `openmw/components/settings/categories/shaders.hpp` — OT3-1104: `[Shaders] web scene dither`
 - `openmw/components/settings/categories/camera.hpp` — OT3-1185: `[Camera] web viewmodel depth`
 - `openmw/components/settings/categories/postprocessing.hpp` — OT3-1110: `[Post Processing] web float scene`, `web white point`, `web filmic`, `web eye adaptation`, `web adaptation brighten`, `web adaptation darken`
+- `openmw/components/settings/categories/shaders.hpp` — OT3-1170: `[Shaders] enchant glow emissive`
+- `openmw/components/sceneutil/util.cpp` — OT3-1170: the enchantment glow's own slot (`glowMap`/`glowMapColor`, `enchantGlowNames`)
+- `openmw/components/sceneutil/util.hpp` — OT3-1170: `GlowUpdater::mColorUniform`, `enchantGlowNames`
 - `openmw/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp`
 - `openmw/extern/osg-ffmpeg-videoplayer/include/osg-ffmpeg-videoplayer/videostate.hpp`
 - `openmw/extern/osg-ffmpeg-videoplayer/videoplayer.cpp`

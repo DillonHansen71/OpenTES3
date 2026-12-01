@@ -106,8 +106,13 @@
 //                            (19:00), the Bitter Coast at dawn (07:00, Foggy); OT3-1115 ?godrays=0
 //                            against ?godrays=1 into the morning sun (hill-sun). The 'on' boots FAIL
 //                            on a shader or technique error
+//   OT3-1170 enchant glow    high at hour 1 (night): ?glowlit=1 (before: the glow in the lit
+//                            env-map slot) against ?glowlit=0 (after: its own slot, an emission;
+//                            the default written explicitly); views fp-glow-fireblade (Fireblade:
+//                            the NIF's shine plus the fire glow) and fp-glow-flamesword, first
+//                            person on the Balmora street, the blade drawn (`hold`)
 // Variants that boot alike share one boot (high with no switch is the baseline of five tickets),
-// so the default selection is 68 boots, one after the other, one client at a time.
+// so the default selection is 70 boots, one after the other, one client at a time.
 //
 // Per boot: the tier and switches on the URL; the settings the page wrote (/settings.cfg) are read
 // back and each switch's engine key checked (a switch that did not reach the engine fails the run:
