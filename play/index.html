@@ -3878,6 +3878,11 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
            // a hard clipping seam. Per-pixel opaque-depth sample in the particle shader (the
            // opaque depth texture already exists on the web pipeline). ?nosoft=1 disables (QA).
            (/[?&]nosoft=1\b/.test(location.search) ? '' : 'soft particles = true\n') +
+           // OT3-1260 (QA only; nothing is written without the parameter, so the engine default stands:
+           // storm puffs fade out over their last 450 units to the eye instead of filling the screen and
+           // vanishing at the near plane): ?eyefade=0 turns that off for one boot (the A/B's base;
+           // ?nosoft=1 drops the soft effect altogether), ?eyefade=1 writes the default explicitly.
+           (/[?&]eyefade=([01])(?:&|$)/.test(location.search) ? 'weather particle eye fade = ' + (RegExp.$1 === '1' ? 'true' : 'false') + '\n' : '') +
            '[General]\n' +
            // Anisotropic filtering: EXT_texture_filter_anisotropic is already enabled at context
            // creation and applied per-texture by the patched OSG. The engine default is only 4x;

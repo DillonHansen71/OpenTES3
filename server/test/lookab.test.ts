@@ -57,14 +57,14 @@ function pageSettings(search: string): Cfg {
   return out;
 }
 
-test('look-ab plan: fifteen tickets, every variant x view shot once, alike boots shared, diffs against each baseline', opts, async () => {
+test('look-ab plan: sixteen tickets, every variant x view shot once, alike boots shared, diffs against each baseline', opts, async () => {
   const m = await lib();
   const p = m.buildPlan();
-  assert.deepEqual(p.tickets, ['OT3-955', 'OT3-956', 'OT3-957', 'OT3-958', 'OT3-925', 'OT3-918', 'OT3-964', 'OT3-1108', 'OT3-1104', 'OT3-1126', 'OT3-1175', 'OT3-1110', 'OT3-1110-dusk', 'OT3-1110-night', 'OT3-1131', 'OT3-1185', 'OT3-1192', 'OT3-1157', 'OT3-1199', 'OT3-1216', 'OT3-1186', 'OT3-1186-dusk', 'OT3-1186-dawn', 'OT3-1115', 'OT3-1306', 'OT3-1335', 'OT3-1170', 'OT3-1174']);
+  assert.deepEqual(p.tickets, ['OT3-955', 'OT3-956', 'OT3-957', 'OT3-958', 'OT3-925', 'OT3-918', 'OT3-964', 'OT3-1108', 'OT3-1104', 'OT3-1126', 'OT3-1175', 'OT3-1110', 'OT3-1110-dusk', 'OT3-1110-night', 'OT3-1131', 'OT3-1185', 'OT3-1192', 'OT3-1157', 'OT3-1199', 'OT3-1216', 'OT3-1186', 'OT3-1186-dusk', 'OT3-1186-dawn', 'OT3-1115', 'OT3-1306', 'OT3-1335', 'OT3-1170', 'OT3-1174', 'OT3-1260']);
   const keys = p.runs.map((r: Any) => r.key);
   assert.equal(new Set(keys).size, keys.length, 'one run per boot');
   assert.equal(new Set(p.runs.map((r: Any) => r.name)).size, p.runs.length, 'each boot its own account');
-  assert.equal(p.runs.length, 76); // OT3-1110 (+4) and OT3-1170 (+2) on top of the Group C plan; // + OT3-1131 part 2: ?meshmerge=0, ?meshrepair=0, ?meshfoliage=1; + OT3-1175: Overcast x2 and Clear ?wxlight=0 (the Clear default is the noon base boot); + OT3-1185's two; + OT3-1192's ?ssao=1 (its Overcast base is OT3-1175's Overcast default boot); + OT3-1157's two; + OT3-1199's three (its bases shared) and OT3-1216's five rain boots; + OT3-1186's eight (ash x4, dusk x2, dawn x2) and OT3-1115's two; + OT3-1306 (9) and OT3-1335 (4), the realistic water on against off; + OT3-1170's two
+  assert.equal(p.runs.length, 78); // OT3-1110 (+4) and OT3-1170 (+2) on top of the Group C plan; // + OT3-1131 part 2: ?meshmerge=0, ?meshrepair=0, ?meshfoliage=1; + OT3-1175: Overcast x2 and Clear ?wxlight=0 (the Clear default is the noon base boot); + OT3-1185's two; + OT3-1192's ?ssao=1 (its Overcast base is OT3-1175's Overcast default boot); + OT3-1157's two; + OT3-1199's three (its bases shared) and OT3-1216's five rain boots; + OT3-1186's eight (ash x4, dusk x2, dawn x2) and OT3-1115's two; + OT3-1306 (9) and OT3-1335 (4), the realistic water on against off; + OT3-1170's two
   // The default page on high at the scenario's hour is the baseline of five tickets, and boots once
   // (OT3-925's base is the same page at the sun's hour: another boot).
   const base = p.runs.find((r: Any) => r.query === '&tier=high' && r.weather === 'clear' && r.hour === null);
@@ -103,8 +103,8 @@ test('look-ab plan: fifteen tickets, every variant x view shot once, alike boots
   }
   // 958 (fog), 1216 (wetness in rain), 1186 (an ash storm in the Ashlands and Foggy at dawn on the
   // Bitter Coast) and 1192 (Overcast) ask their weather; OT3-1175 names its weather per variant
-  // (Overcast and Clear). The rest are forced clear for comparability.
-  const askedWeather: Record<string, string> = { 'OT3-958': 'foggy', 'OT3-1216': 'rain', 'OT3-1186': 'ash', 'OT3-1186-dawn': 'foggy', 'OT3-1192': 'overcast' };
+  // (Overcast and Clear); OT3-1260's storm is an ash storm. The rest are forced clear for comparability.
+  const askedWeather: Record<string, string> = { 'OT3-958': 'foggy', 'OT3-1216': 'rain', 'OT3-1186': 'ash', 'OT3-1186-dawn': 'foggy', 'OT3-1192': 'overcast', 'OT3-1260': 'ash' };
   for (const r of p.runs) {
     const asked = new Set(r.uses.map((u: Any) => (u.ticket === 'OT3-1175' && u.variant.includes('overcast') ? 'overcast' : askedWeather[u.ticket] ?? 'clear')));
     assert.equal(asked.size, 1, `${r.name}: one weather`);
@@ -134,8 +134,8 @@ test('look-ab selection: tickets, variants pull their baseline in, weather switc
   const q = m.buildPlan({ variants: ['ot3-956:mid-objshadow'] });
   assert.deepEqual(q.runs.map((r: Any) => r.uses.map((u: Any) => `${u.ticket}:${u.variant}`).join(' ')), ['OT3-956:mid-objshadow', 'OT3-956:mid-base']);
   const asIs = m.buildPlan({ weatherOn: false });
-  for (const r of asIs.runs) assert.equal(r.weather, r.uses[0].ticket === 'OT3-958' ? 'foggy' : r.uses[0].ticket === 'OT3-1175' ? r.uses[0].variant.includes('overcast') ? 'overcast' : 'clear' : r.uses[0].ticket === 'OT3-1192' ? 'overcast' : r.uses[0].ticket === 'OT3-1216' ? 'rain' : r.uses[0].ticket === 'OT3-1186' ? 'ash' : r.uses[0].ticket === 'OT3-1186-dawn' ? 'foggy' : null);
-  assert.equal(asIs.runs.length, 77, 'OT3-1175 names its weather per variant, so its Clear default is not the as-is base boot');
+  for (const r of asIs.runs) assert.equal(r.weather, r.uses[0].ticket === 'OT3-958' ? 'foggy' : r.uses[0].ticket === 'OT3-1175' ? r.uses[0].variant.includes('overcast') ? 'overcast' : 'clear' : r.uses[0].ticket === 'OT3-1192' ? 'overcast' : r.uses[0].ticket === 'OT3-1216' ? 'rain' : r.uses[0].ticket === 'OT3-1186' ? 'ash' : r.uses[0].ticket === 'OT3-1186-dawn' ? 'foggy' : r.uses[0].ticket === 'OT3-1260' ? 'ash' : null);
+  assert.equal(asIs.runs.length, 79, 'OT3-1175 names its weather per variant, so its Clear default is not the as-is base boot');
   for (const r of m.buildPlan({ tickets: ['958'], fogWeather: 'ash' }).runs) assert.equal(r.weather, 'ash');
   assert.throws(() => m.buildPlan({ tickets: ['999'] }), /unknown ticket "999"/);
   assert.throws(() => m.queryOf('ultra', {}), /unknown tier/);
@@ -925,4 +925,13 @@ test('OT3-1174: two low boots of their own (the old ripple map against the sleep
   assert.equal(pageSettings('?tier=low&ripplemap=1024&ripplesleep=0').get('Water/ripple map size'), '1024');
   assert.equal(pageSettings('?tier=low&ripplemap=1024&ripplesleep=0').get('Water/web ripple sleep'), 'false');
   assert.equal(pageSettings('?tier=low&ripplemap=512&ripplesleep=1').get('Water/ripple map size'), '512');
+});
+
+test('OT3-1260: two ash-storm boots of their own (?eyefade=0 / ?eyefade=1) at the street and in Balmora', opts, async () => {
+  const m = await lib();
+  const p = m.buildPlan({ tickets: ['1260'] });
+  assert.deepEqual(p.runs.map((r: Any) => [r.query, r.weather]), [['&tier=high&eyefade=0', 'ash'], ['&tier=high&eyefade=1', 'ash']]);
+  assert.deepEqual(m.expectedSettings({ eyefade: 0 }), [{ section: 'Shaders', key: 'weather particle eye fade', value: 'false' }]);
+  assert.equal(pageSettings('?tier=high&eyefade=0').get('Shaders/weather particle eye fade'), 'false');
+  assert.equal(pageSettings('?tier=high&eyefade=1').get('Shaders/weather particle eye fade'), 'true');
 });

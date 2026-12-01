@@ -600,6 +600,19 @@ export const TICKETS = [
       { name: 'low-ripple-sleep512', tier: 'low', params: { ripplemap: 512, ripplesleep: 1 } },
     ],
   },
+  {
+    // OT3-1260 (SP3): storm puffs fade out near the eye (particleFade, 450 units) instead of filling
+    // the screen and vanishing at the near plane. Before = ?eyefade=0, after = ?eyefade=1 (the
+    // default written explicitly). An ash storm forced in the Bitter Coast and the West Gash, at the
+    // Seyda Neen street and down Balmora's: s990's frame sample shows the flicker as frame-to-frame
+    // jumps only in the pictures (the ticket's luma-jump count is s1280's), the stills the veil.
+    id: 'OT3-1260', what: 'storm puffs fading near the eye in an ash storm (before ?eyefade=0 / after ?eyefade=1)',
+    weather: 'ash', views: ['street', 'balmora-street'],
+    variants: [
+      { name: 'high-eyefade0', tier: 'high', params: { eyefade: 0 } },
+      { name: 'high-eyefade1', tier: 'high', params: { eyefade: 1 } },
+    ],
+  },
 ];
 
 /** The checks a variant may ask s990 to fail on (TICKETS `asserts`). */
@@ -666,6 +679,8 @@ export const SETTING_OF = {
   // OT3-1174: the ripple map's size (512 | 1024) and its sleep (?ripplesleep=0 = the old every-frame passes).
   ripplemap: ['Water', 'ripple map size', (v) => String(v)],
   ripplesleep: ['Water', 'web ripple sleep', (v) => (Number(v) === 1 ? 'true' : 'false')],
+  // OT3-1260: ?eyefade=0 keeps storm puffs at full alpha up to the near plane (the old look), 1 writes the default.
+  eyefade: ['Shaders', 'weather particle eye fade', (v) => (Number(v) === 1 ? 'true' : 'false')],
 };
 
 /** Page switches that write no engine setting, with the values a plan may give them:

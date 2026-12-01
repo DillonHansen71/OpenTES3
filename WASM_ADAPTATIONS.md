@@ -203,6 +203,11 @@ unit with no TexMat, so under a NIF UVController (waterfalls, lava, force fields
 still. `createProgram` sets `normalMapFollowsDiffuse` / `specularMapFollowsDiffuse` when the
 diffuse's unit has a TexMat and the map's has none (`mapFollowsDiffuse`), and `objects.vert` /
 `groundcover.vert` then read the diffuse's coordinates. Desktop and web alike.
+### Storm puffs fade near the eye (OT3-1260)
+`sky.cpp` gives each weather particle system the loader made soft the near-eye fade
+(`particleFade`, `softFalloffDepth` 450), so a 400-500-unit ash, blight or blizzard puff fades out
+before the near plane instead of filling the screen for a frame. `[Shaders] weather particle eye
+fade` (page `?eyefade=0`) turns it off. No shader change.
 
 ### Distant land fog clipped to the view distance
 The page writes one `[Fog] distant land fog start/end` reference for every quality tier

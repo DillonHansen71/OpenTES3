@@ -50,6 +50,9 @@ namespace Settings
         SettingValue<bool> mAdjustCoverageForAlphaTest{ mIndex, "Shaders", "adjust coverage for alpha test" };
         SettingValue<bool> mSoftParticles{ mIndex, "Shaders", "soft particles" };
         SettingValue<bool> mWeatherParticleOcclusion{ mIndex, "Shaders", "weather particle occlusion" };
+        // OT3-1260 (SP3): the soft weather particles (storm puffs) fade out near the eye instead of
+        // popping at the near plane. false = the old soft effect (ground and walls only).
+        SettingValue<bool> mWeatherParticleEyeFade{ mIndex, "Shaders", "weather particle eye fade" };
         SettingValue<float> mWeatherParticleOcclusionSmallFeatureCullingPixelSize{ mIndex, "Shaders",
             "weather particle occlusion small feature culling pixel size" };
         // OT3-1104 (web build): half an 8-bit step of noise on the scene write (lib/util/dither.glsl).
