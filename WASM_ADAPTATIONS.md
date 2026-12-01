@@ -305,11 +305,23 @@ final colour after the fog, and `adjustments.omwfx` adds the same to its own out
 define on (`permutations.mjs`); the page's `?dither=0` turns both off for one WebGL2 boot.
 `[Post Processing] web float scene` (OT3-1110, OFF by default; the page's `?floatscene=1`) renders
 `Tex_Scene` as `RGBA16F` with a `GL_HALF_FLOAT` source type (WebGL2 rejects RGBA16F with
-UNSIGNED_BYTE) when the WebGL2 context renders to float targets (`EXT_color_buffer_float`) and the
-renderer is not WebGPU (`mwrender/webscene.hpp`, new; it logs `[pp] scene target rgba16f|rgba8`).
+UNSIGNED_BYTE) when the WebGL2 context renders to float targets (`EXT_color_buffer_float`) or the
+renderer is WebGPU, where `rgba16float` is core and the bridge takes Tex_Scene's format for its post
+targets (`mwrender/webscene.hpp`, new; it logs `[pp] scene target rgba16f|rgba8`).
 Under it the scene dither's define is "0", and `adjustments.omwfx` rolls the highlights off with a
 shoulder on luminance (`uWhite` = `[Post Processing] web white point`, 2.0; `uShoulder` 0.6), which
-is the identity at its default white point of 1 (every 8-bit scene).
+is the identity at its default white point of 1 (every 8-bit scene). Steps 2-4 (all OFF by
+default, float scene only): `[Post Processing] web filmic` sets `adjustments`' `uFilmic`, which draws
+the scene through Khronos PBR Neutral with its toe off (the identity up to 0.88 display) after an
+exposure from the sun and ambient key (`omw.sunColor + omw.ambientColor`, dimming only above 1, at
+most to 0.75); `web eye adaptation` makes `PostProcessor::loadChain` put `shaders/eyeadapt.omwfx`
+(new, internal like edgeaa) before the chain: a 16x16 log-luminance grid, a 1x1 log-average and a
+1x1 exposure kept across frames in its own render targets (plain omwfx, so the WebGPU bridge records
+it too; upstream's `hdr = true` path is not used), the exposure 0 inside a band of ordinary scene
+brightness and clamped to `web adaptation brighten` / `web adaptation darken` stops outside it. The
+page's `?hdr=1|0|tier`, `?filmic=0|1`, `?adapt=0|1`; its `omwHdrTierDefault` table (discrete GPUs,
+Intel Arc, Apple M on; integrated, mobile, software off) applies only with `?hdr=tier` until
+`OMW_HDR_TIER_DEFAULTS` is set.
 
 ---
 
@@ -506,7 +518,7 @@ needs a surface vanilla Lua does not expose; no upstream file is patched for the
 - `openmw/apps/openmw/mwrender/objects.cpp` — OT3-1108: the actors' draw counter (`window.__omwActorDraws`)
 - `openmw/apps/openmw/mwrender/objects.hpp` — OT3-1108: `publishWebActorDraws`, `countWebActorDraws`
 - `openmw/apps/openmw/mwrender/pingpongcanvas.cpp`
-- `openmw/apps/openmw/mwrender/postprocessor.cpp` — OT3-1068: the edge anti-aliasing pass (`shaders/edgeaa.omwfx`, new) appended after the chain; OT3-1104: `adjustments`' `uDither` from `[Shaders] web scene dither`; OT3-1110: `Tex_Scene` RGBA16F under `[Post Processing] web float scene`, `adjustments`' `uWhite`
+- `openmw/apps/openmw/mwrender/postprocessor.cpp` — OT3-1068: the edge anti-aliasing pass (`shaders/edgeaa.omwfx`, new) appended after the chain; OT3-1104: `adjustments`' `uDither` from `[Shaders] web scene dither`; OT3-1110: `Tex_Scene` RGBA16F under `[Post Processing] web float scene`, `adjustments`' `uWhite` and `uFilmic`, `shaders/eyeadapt.omwfx` (new) before the chain under `web eye adaptation` with its `uBrighten`/`uDarken`
 - `openmw/apps/openmw/mwrender/precipitationocclusion.cpp` — OT3-1014: `orthoDepthMap` samples NEAREST on the web (a LINEAR depth texture is incomplete on WebGL2)
 - `openmw/apps/openmw/mwrender/postprocessor.hpp`
 - `openmw/apps/openmw/mwrender/renderingmanager.cpp` — OT3-1175: the `weatherLight` define from `[Shaders] weather light` and the `sunDirectness` uniform (the weather's Glare_View; 1 indoors; `openmw/files/shaders/lib/light/skylight.glsl` splits the sun into a shadowed beam and unshadowed sky light); OT3-1104: the `sceneDither` define from `[Shaders] web scene dither` (OT3-1110: off under the float scene)
@@ -587,15 +599,15 @@ needs a surface vanilla Lua does not expose; no upstream file is patched for the
 - `openmw/components/terrain/terraindrawable.cpp` — OT3-248: the OMW_WEBGPU engine hands self-culling terrain drawables to the WebGPU recorder; OT3-811: a main-camera cull checks the chunk's composite map was rendered into the texture it samples
 - `openmw/components/settings/categories/terrain.hpp` — OT3-811: `[Terrain] web composite check`
 - `openmw/components/settings/categories/shaders.hpp` — OT3-1104: `[Shaders] web scene dither`
-- `openmw/components/settings/categories/postprocessing.hpp` — OT3-1110: `[Post Processing] web float scene`, `web white point`
 - `openmw/components/settings/categories/camera.hpp` — OT3-1185: `[Camera] web viewmodel depth`
+- `openmw/components/settings/categories/postprocessing.hpp` — OT3-1110: `[Post Processing] web float scene`, `web white point`, `web filmic`, `web eye adaptation`, `web adaptation brighten`, `web adaptation darken`
 - `openmw/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp`
 - `openmw/extern/osg-ffmpeg-videoplayer/include/osg-ffmpeg-videoplayer/videostate.hpp`
 - `openmw/extern/osg-ffmpeg-videoplayer/videoplayer.cpp`
 - `openmw/extern/osg-ffmpeg-videoplayer/videostate.cpp`
 - `openmw/files/data/CMakeLists.txt` — list the mp.omwscripts scripts
 - `openmw/files/data/mygui/openmw_settings_window.layout`
-- `openmw/files/data/shaders/adjustments.omwfx` — OT3-1104: `uDither`, half an 8-bit step of noise on the output; OT3-1110: the highlight shoulder (`uWhite`, `uShoulder`; the identity at `uWhite` 1)
+- `openmw/files/data/shaders/adjustments.omwfx` — OT3-1104: `uDither`, half an 8-bit step of noise on the output; OT3-1110: the highlight shoulder (`uWhite`, `uShoulder`; the identity at `uWhite` 1) and the filmic curve (`uFilmic`, `uKeyStrength`, `uKeyMin`; off at `uFilmic` 0); `shaders/eyeadapt.omwfx` (new, both copies)
 - `openmw/files/data/shaders/bloomlinear.omwfx`
 - `openmw/files/shaders/compatibility/bs/default.frag`
 - `openmw/files/shaders/compatibility/bs/default.vert`

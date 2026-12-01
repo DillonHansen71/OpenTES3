@@ -540,7 +540,17 @@ namespace MWRender
                     setUniform(technique, "uWhite",
                         WebScene::whitePoint(
                             Settings::postProcessing().mWebWhitePoint.get(), WebScene::floatSceneActive()));
-                    break;
+                    // OT3-1110 step 2: the filmic curve in place of the shoulder (float scene only).
+                    setUniform(technique, "uFilmic",
+                        WebScene::filmic(Settings::postProcessing().mWebFilmic.get(), WebScene::floatSceneActive())
+                            ? 1.0f
+                            : 0.0f);
+                }
+                else if (technique && technique->getName() == sEyeAdaptationTechnique)
+                {
+                    // OT3-1110 step 3: eye adaptation's clamps, in stops.
+                    setUniform(technique, "uBrighten", Settings::postProcessing().mWebAdaptationBrighten.get());
+                    setUniform(technique, "uDarken", Settings::postProcessing().mWebAdaptationDarken.get());
                 }
             }
         }
@@ -1029,6 +1039,25 @@ namespace MWRender
         {
             mTechniques.push_back(technique);
         }
+
+#ifdef __EMSCRIPTEN__
+        // OT3-1110 step 3: eye adaptation first, on the scene's own values (internal like edgeaa:
+        // not in 'chain', never saved), only while the scene renders to a float target.
+        {
+            const bool adapt = WebScene::eyeAdaptation(
+                Settings::postProcessing().mWebEyeAdaptation, WebScene::floatSceneActive());
+            if (adapt)
+            {
+                auto technique = loadTechnique(sEyeAdaptationTechnique);
+                technique->setInternal(true);
+                mTechniques.push_back(std::move(technique));
+            }
+            Log(Debug::Info) << "[pp] eye adaptation " << (adapt ? "on" : "off") << ", filmic "
+                             << (WebScene::filmic(Settings::postProcessing().mWebFilmic, WebScene::floatSceneActive())
+                                        ? "on"
+                                        : "off");
+        }
+#endif
 
         for (const std::string& techniqueName : Settings::postProcessing().mChain.get())
         {

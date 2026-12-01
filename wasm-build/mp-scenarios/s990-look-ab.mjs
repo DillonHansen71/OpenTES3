@@ -61,7 +61,13 @@
 //                            ?floatscene=1 (RGBA16F and the highlight shoulder, white point 2);
 //                            views inland, street, hill-coast. FAILS on any shader compile/link or
 //                            technique error in the float boot's console (shaderErrors); its
-//                            "[pp] scene target" line says whether the float target was used
+//                            "[pp] scene target" line says whether the float target was used;
+//                            and ?floatscene=1&filmic=1&adapt=1 (high-hdr: steps 2-3, the filmic
+//                            curve and eye adaptation) at noon (OT3-1110), dusk 19:00 (-dusk: inland,
+//                            street, hill-coast), night 23:00 (-night: ground, street, hill-coast,
+//                            'levels' on the hdr boot). MEASURE_LOOK_TICKETS=1110 selects all three.
+//                            The interior walk-out (eye adaptation settling) lands with OT3-1194's
+//                            interior spots
 //   OT3-1131 MOP rebuild     the same before/after for the alpha pass over every placed world mesh
 //                            (views hill-isles, isles-trees, bc-ferns, bc-pond, gash-chokeweed); the
 //                            after boot FAILS on a NIF load error or a mesh fix mismatch ('nif',

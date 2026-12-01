@@ -2663,7 +2663,11 @@ OpenMW, yaml-cpp, MyGUI headers for the bridge): `wgpu_scene.cpp`, `wg_post.cpp`
   postprocessor.cpp, a second WG5 corpus of the scene permutations with `disableNormals=0`, and
   2-target pipelines for every scene draw. `debug.omwfx`'s normals view reads the neutral texture.
 - **Not on WebGPU yet**: mipmapped omwfx render targets keep one level (no shipped technique asks);
-  the HDR luminance (`LuminanceCalculator`, eye adaptation) is not recorded.
+  the HDR luminance (`LuminanceCalculator`, eye adaptation) is not recorded. OT3-1110 does not need it: its eye
+  adaptation is plain omwfx (`shaders/eyeadapt.omwfx`, 16x16 and 1x1 render targets kept across
+  frames, recorded like bloomlinear's), and its float scene (`[Post Processing] web float scene`)
+  reaches WebGPU through Tex_Scene's format: `GL_RGBA16F` -> `rgba16float` post targets
+  (`ensurePostTargets`) and scene pipelines in that format (`beginPostScenePass`).
 - **The distortion bin (OT3-963, 2026-11-28, unbaked).** GL's `DistortionCallback`
   (`mwrender/distortion.cpp`) draws render bin 14 ("Distortion", `DISTORTION=1`: geometry with the NIF
   extra data shader "distortion", mod content only; vanilla Morrowind has none) by switching the scene

@@ -12,14 +12,33 @@ namespace MWRender::WebScene
     // scene (default false) asks for RGBA16F instead. It is used only where it can work:
     //  - the WebGL2 context renders to float targets (EXT_color_buffer_float; the page fetches it
     //    at context creation, play/index.html), else the RGBA8 target stays;
-    //  - the WebGL2 renderer: the WebGPU renderer's post targets are fixed at rgba8 today
-    //    (wasm-build/webgpu/wg_post.cpp), so a WebGPU boot keeps RGBA8 (the WG10 mirror is open work).
+    //  - or the WebGPU renderer, where rgba16float is a core render target format (no extension):
+    //    the bridge creates its post targets in Tex_Scene's format (wgpu_scene.cpp ensurePostTargets,
+    //    scene_logic renderTargetFormat: GL_RGBA16F -> rgba16float) and the scene pipelines take the
+    //    target's format (beginPostScenePass), so both renderers draw the same float scene.
     // With the float target on, the scene dither (OT3-1104, @sceneDither) is off: the 16-bit target
     // keeps the dark levels the dither exists to spread, and the white point of the adjustments
     // pass's shoulder curve (uWhite) is [Post Processing] web white point instead of 1 (identity).
     inline bool floatScene(bool setting, bool hasColorBufferFloat, bool webGpuRenderer)
     {
-        return setting && hasColorBufferFloat && !webGpuRenderer;
+        return setting && (hasColorBufferFloat || webGpuRenderer);
+    }
+
+    // OT3-1110 step 2: the filmic curve (adjustments.omwfx adjFilmic: Khronos PBR Neutral on
+    // linearised values with its toe off, E4 of docs/graphics-overhaul fog-exterior-aerial-weather,
+    // and the exposure from the sun and ambient colours). Only on a float scene: on 8 bits nothing
+    // exceeds 1, and the vanilla look stays exactly as it was.
+    inline bool filmic(bool setting, bool floatSceneActive)
+    {
+        return setting && floatSceneActive;
+    }
+
+    // OT3-1110 step 3: eye adaptation (shaders/eyeadapt.omwfx, an internal technique before the
+    // chain): the log-average luminance of the frame, adapted over time and clamped. Only on a
+    // float scene, where the brightened darks keep their levels and the dimmed highlights exist.
+    inline bool eyeAdaptation(bool setting, bool floatSceneActive)
+    {
+        return setting && floatSceneActive;
     }
 
     // The scene dither's define: on when the setting asks for it and the target is 8-bit.

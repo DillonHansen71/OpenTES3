@@ -44,6 +44,41 @@ uniform_float uShoulder {
     description = "Luminance above which highlights roll off towards the white point.";
 }
 
+// OT3-1110 step 2: 1.0 draws the scene through the filmic curve (adjFilmic) instead of the
+// shoulder. PostProcessor::update sets it from [Post Processing] web filmic while the scene renders
+// to RGBA16F; 0.0 (the default, and always on an 8-bit scene) keeps the shoulder path above.
+uniform_float uFilmic {
+    default = 0.0;
+    static = false;
+    step = 1.0;
+    min = 0.0;
+    max = 1.0;
+    display_name = "Filmic curve";
+    description = "Tone-map the float scene with PBR Neutral (toe off) and the light's exposure.";
+}
+
+// OT3-1110: how strongly a scene lit above 1 (sun + ambient luminance, a clear noon about 1.4) is
+// dimmed before the curve: exposure = key^-uKeyStrength, between uKeyMin and 1 (never brightened).
+uniform_float uKeyStrength {
+    default = 0.3;
+    static = false;
+    step = 0.05;
+    min = 0.0;
+    max = 1.0;
+    display_name = "Light exposure strength";
+    description = "How much a brightly lit scene is dimmed before the filmic curve.";
+}
+
+uniform_float uKeyMin {
+    default = 0.75;
+    static = false;
+    step = 0.05;
+    min = 0.25;
+    max = 1.0;
+    display_name = "Light exposure floor";
+    description = "The least exposure the light's key can give.";
+}
+
 uniform_float uContrast {
     default = 1.0;
     step = 0.01;
@@ -80,10 +115,39 @@ fragment main {
         return rgb * (mapped / lum);
     }
 
+    // OT3-1110 step 2: the exposure from the light. The key is the luminance of the sun's diffuse
+    // colour plus the ambient (a sun-facing white surface's lighting factor; 1.42 at a clear noon,
+    // well under 1 at night and in most interiors); above 1 the scene is dimmed by key^-uKeyStrength,
+    // never below uKeyMin. It applies to the whole frame, so fog, sky and land keep one exposure (E4).
+    float adjLightExposure()
+    {
+        float key = dot(omw.sunColor.rgb + omw.ambientColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        return clamp(pow(max(key, 0.001), -uKeyStrength), uKeyMin, 1.0);
+    }
+
+    // OT3-1110 step 2: Khronos PBR Neutral (Apache-2.0 reference) with its toe off (F0 = 0, E4 of
+    // the fog note), on linearised values: the identity up to 0.76 linear (0.88 display), above it
+    // the peak channel rolls off as 1 - d^2 / (peak + d - 0.76), d = 0.24, never reaching 1, and the
+    // colour desaturates towards white by 1 - 1 / (0.15 (peak - newPeak) + 1). Storm palettes, fog
+    // and lit land below 0.88 are untouched; only highlights the 8-bit scene used to clip change.
+    vec3 adjFilmic(vec3 rgb)
+    {
+        vec3 x = pow(max(rgb * adjLightExposure(), vec3(0.0)), vec3(2.2));
+        float peak = max(x.r, max(x.g, x.b));
+        if (peak > 0.76)
+        {
+            float newPeak = 1.0 - 0.0576 / (peak - 0.52);
+            x *= newPeak / peak;
+            float g = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
+            x = mix(x, vec3(newPeak), g);
+        }
+        return pow(x, vec3(1.0 / 2.2));
+    }
+
     void main()
     {
         vec4 color = omw_GetLastShader(omw_TexCoord);
-        color.rgb = adjShoulder(color.rgb);
+        color.rgb = uFilmic > 0.5 ? adjFilmic(color.rgb) : adjShoulder(color.rgb);
         color.rgb = (color.rgb - vec3(0.5)) * uContrast + 0.5;
         color.rgb = pow(color.rgb, vec3(1.0 / uGamma));
         // The scene's dither (lib/util/dither.glsl) keeps the local average right, but this pass reads

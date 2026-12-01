@@ -1790,6 +1790,26 @@ function omwBootResourceMarks(entries){
    return { ok: true, renderer: r, software: /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render driver/i.test(r) };
  }
  /*END GLCHECK*/
+ // OT3-1110 step 4: the HDR scene's per-tier default. The float scene costs bandwidth (+8 MB at
+ // 1080p, ~0.2-0.5 ms on an iGPU), so it belongs on GPUs with their own memory: NVIDIA, discrete
+ // AMD Radeon, Intel Arc and Apple M-series; integrated Intel (UHD, Iris), AMD APUs, mobile and
+ // software renderers keep the 8-bit scene, where the dither (OT3-1104) carries the night.
+ // OMW_HDR_TIER_DEFAULTS stays false until the maintainer's look call: until then only ?hdr=tier
+ // asks the table (QA). The renderer string is the one omwGlCheck read; nothing is sent anywhere.
+ /*HDRTIER*/
+ var OMW_HDR_TIER_DEFAULTS = false;
+ function omwHdrTierDefault(renderer){
+   var r = String(renderer || '');
+   if (!r || /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render driver/i.test(r)) return false;
+   if (/Mali|Adreno|PowerVR|Apple GPU/i.test(r)) return false;
+   if (/\bArc\b|Arc\(tm\)/i.test(r)) return true;
+   if (/Apple M\d/i.test(r)) return true;
+   if (/NVIDIA|GeForce|Quadro|\bRTX\b|\bGTX\b/i.test(r)) return true;
+   if (/Radeon\(TM\) Graphics|Radeon Graphics|Vega \d+ Graphics|Radeon\(TM\) \d+M\b|Radeon \d+M\b/i.test(r)) return false;
+   if (/Radeon|\bAMD\b/i.test(r)) return true;
+   return false;
+ }
+ /*END HDRTIER*/
  if (!omwPreflightFailed) {
    var omwGl = omwGlCheck(function(){ return document.createElement('canvas'); });
    if (!omwGl.ok) {
@@ -3875,11 +3895,32 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
                    return chain.join(','); })() + '\n' +
                 (/[?&]postaa=([01])(?:&|$)/.test(location.search) ? 'edge antialiasing = ' + (RegExp.$1 === '1' ? 'true' : 'false') + '\n' : '') +
                 // OT3-1110 (QA only; nothing is written without the parameter, so the engine default
-                // stands: off): ?floatscene=1 renders the scene to RGBA16F for one boot (WebGL2 with
-                // EXT_color_buffer_float only; the engine logs "[pp] scene target ..."), ?floatscene=0
+                // stands: off): ?floatscene=1 renders the scene to RGBA16F for one boot (WebGPU, or WebGL2 with
+                // EXT_color_buffer_float; the engine logs "[pp] scene target ..."), ?floatscene=0
                 // writes the default; ?white=F (1-16) the shoulder curve's white point under it.
-                (/[?&]floatscene=([01])(?:&|$)/.test(location.search) ? 'web float scene = ' + (RegExp.$1 === '1' ? 'true' : 'false') + '\n' : '') +
-                (/[?&]white=((?:1[0-6]|[1-9])(?:\.\d+)?)(?:&|$)/.test(location.search) ? 'web white point = ' + RegExp.$1 + '\n' : '')));
+                (/[?&]white=((?:1[0-6]|[1-9])(?:\.\d+)?)(?:&|$)/.test(location.search) ? 'web white point = ' + RegExp.$1 + '\n' : '') +
+                // OT3-1110 steps 2-4 (nothing written without a switch, so the engine defaults stand:
+                // all off). ?hdr=1 turns the float scene, the filmic curve and eye adaptation on for
+                // one boot, ?hdr=0 off, ?hdr=tier asks the per-tier table (omwHdrTierDefault, which
+                // also decides when OMW_HDR_TIER_DEFAULTS is true); ?filmic=0|1 and ?adapt=0|1 then
+                // set one of them, and ?floatscene=0|1 the target (each key is written once).
+                (function(){
+                  var q = location.search, out = '';
+                  var hm = /[?&]hdr=(0|1|tier)(?:&|$)/.exec(q), h = hm ? hm[1] : '';
+                  var all = null;
+                  if (h === '1') all = true;
+                  else if (h === '0') all = false;
+                  else if (h === 'tier' || (typeof OMW_HDR_TIER_DEFAULTS !== 'undefined' && OMW_HDR_TIER_DEFAULTS)) {
+                    var rn = (typeof omwGl !== 'undefined' && omwGl && omwGl.renderer) || '';
+                    all = (typeof omwHdrTierDefault === 'function') ? omwHdrTierDefault(rn) : false;
+                  }
+                  function pick(re){ var m = re.exec(q); return m ? m[1] === '1' : all; }
+                  var fs = pick(/[?&]floatscene=([01])(?:&|$)/), fi = pick(/[?&]filmic=([01])(?:&|$)/), ad = pick(/[?&]adapt=([01])(?:&|$)/);
+                  if (fs !== null) out += 'web float scene = ' + (fs ? 'true' : 'false') + '\n';
+                  if (fi !== null) out += 'web filmic = ' + (fi ? 'true' : 'false') + '\n';
+                  if (ad !== null) out += 'web eye adaptation = ' + (ad ? 'true' : 'false') + '\n';
+                  return out;
+                })()));
          // Baseline DEFAULTS layer only. The engine reads this ('/' is an earlier active
          // config dir) as additional defaults and layers the PERSISTENT user settings from
          // /userdata/config/openmw/settings.cfg (IDBFS) on top — so Options-menu changes,

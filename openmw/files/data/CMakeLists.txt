@@ -231,6 +231,7 @@ set(BUILTIN_DATA_FILES
     shaders/edgeaa.omwfx
     shaders/ssao.omwfx
     shaders/godrays.omwfx
+    shaders/eyeadapt.omwfx
     shaders/internal_distortion.omwfx
 
     mygui/core.skin

@@ -353,6 +353,29 @@ export const TICKETS = [
     variants: [
       { name: 'high-base', tier: 'high', params: {} },
       { name: 'high-floatscene', tier: 'high', params: { floatscene: 1 }, asserts: ['shaders'] },
+      // Steps 2 and 3: the filmic curve with the light's exposure, and eye adaptation (eyeadapt.omwfx).
+      { name: 'high-hdr', tier: 'high', params: { floatscene: 1, filmic: 1, adapt: 1 }, asserts: ['shaders'] },
+    ],
+  },
+  {
+    // OT3-1110 at dusk (19:00, the sun low and orange, the lamps lit): the filmic curve must keep the
+    // sunset palette (E4: identity up to 0.88 display) and adaptation must not lift the dusk.
+    id: 'OT3-1110-dusk', what: 'HDR scene at dusk (19:00): ?floatscene=1&filmic=1&adapt=1 against the 8-bit scene',
+    weather: 'clear', hour: DUSK_HOUR, views: ['inland', 'street', 'hill-coast'],
+    variants: [
+      { name: 'high-base', tier: 'high', params: {} },
+      { name: 'high-hdr', tier: 'high', params: { floatscene: 1, filmic: 1, adapt: 1 }, asserts: ['shaders'] },
+    ],
+  },
+  {
+    // OT3-1110 at night (23:00, OT3-1104's hour, so the base boot is shared): the night must stay
+    // dark (adaptation brightens at most 'web adaptation brighten', 0.5 stop) and the float scene
+    // keeps the dark levels without the dither ('levels' on the hdr boot: no empty green level 3-30).
+    id: 'OT3-1110-night', what: 'HDR scene at night (23:00): ?floatscene=1&filmic=1&adapt=1 against the 8-bit scene',
+    weather: 'clear', hour: NIGHT_HOUR, views: ['ground', 'street', 'hill-coast'],
+    variants: [
+      { name: 'high-base', tier: 'high', params: {} },
+      { name: 'high-hdr', tier: 'high', params: { floatscene: 1, filmic: 1, adapt: 1 }, asserts: ['shaders', 'levels'] },
     ],
   },
   {
@@ -575,6 +598,9 @@ export const SETTING_OF = {
   floatscene: ['Post Processing', 'web float scene', (v) => (String(v) === '1' ? 'true' : String(v) === '0' ? 'false' : '(absent)')],
   // OT3-1175: the sun split by Glare_View; ?wxlight=0 writes false (the A/B's baseline), ?wxlight=1 true; anything else leaves the default (on).
   wxlight: ['Shaders', 'weather light', (v) => (String(v) === '1' ? 'true' : String(v) === '0' ? 'false' : '(absent)')],
+  // OT3-1110 steps 2 and 3: the filmic curve and eye adaptation (both off by default, float scene only).
+  filmic: ['Post Processing', 'web filmic', (v) => (String(v) === '1' ? 'true' : String(v) === '0' ? 'false' : '(absent)')],
+  adapt: ['Post Processing', 'web eye adaptation', (v) => (String(v) === '1' ? 'true' : String(v) === '0' ? 'false' : '(absent)')],
   dither: ['Shaders', 'web scene dither', (v) => (String(v) === '1' ? 'true' : String(v) === '0' ? 'false' : '(absent)')],
   // OT3-964: the mesh fix list's alpha entries (play/streamfs.js engineOpts; the engine default is on).
   meshalpha: ['Models', 'mesh fix alpha', (v) => (Number(v) === 1 ? 'true' : 'false')],
@@ -638,8 +664,11 @@ export function queryOf(tier, params) {
 }
 
 const lc = (s) => String(s).toLowerCase();
-/** "955", "ot3-955" and "OT3-955" all name OT3-955. */
-export const ticketMatches = (t, sel) => lc(sel).replace(/^ot3-/, '') === lc(t.id).replace(/^ot3-/, '');
+/** "955", "ot3-955" and "OT3-955" all name OT3-955; "1110" also names its parts (OT3-1110-dusk ...). */
+export const ticketMatches = (t, sel) => {
+  const a = lc(sel).replace(/^ot3-/, ''), b = lc(t.id).replace(/^ot3-/, '');
+  return a === b || (/^\d+$/.test(a) && b.startsWith(`${a}-`));
+};
 export const slugOf = (t) => lc(t.id);
 export const shotFile = (t, variant, view, suffix = '') => `${slugOf(t)}-${variant}-${view}${suffix}.png`;
 export const STILL_SUFFIX = '-still1s';

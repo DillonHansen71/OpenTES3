@@ -60,11 +60,11 @@ function pageSettings(search: string): Cfg {
 test('look-ab plan: thirteen tickets, every variant x view shot once, alike boots shared, diffs against each baseline', opts, async () => {
   const m = await lib();
   const p = m.buildPlan();
-  assert.deepEqual(p.tickets, ['OT3-955', 'OT3-956', 'OT3-957', 'OT3-958', 'OT3-925', 'OT3-918', 'OT3-964', 'OT3-1108', 'OT3-1104', 'OT3-1126', 'OT3-1175', 'OT3-1110', 'OT3-1131', 'OT3-1185', 'OT3-1192', 'OT3-1157', 'OT3-1199', 'OT3-1216', 'OT3-1186', 'OT3-1186-dusk', 'OT3-1186-dawn', 'OT3-1115', 'OT3-1306', 'OT3-1335']);
+  assert.deepEqual(p.tickets, ['OT3-955', 'OT3-956', 'OT3-957', 'OT3-958', 'OT3-925', 'OT3-918', 'OT3-964', 'OT3-1108', 'OT3-1104', 'OT3-1126', 'OT3-1175', 'OT3-1110', 'OT3-1110-dusk', 'OT3-1110-night', 'OT3-1131', 'OT3-1185', 'OT3-1192', 'OT3-1157', 'OT3-1199', 'OT3-1216', 'OT3-1186', 'OT3-1186-dusk', 'OT3-1186-dawn', 'OT3-1115', 'OT3-1306', 'OT3-1335']);
   const keys = p.runs.map((r: Any) => r.key);
   assert.equal(new Set(keys).size, keys.length, 'one run per boot');
   assert.equal(new Set(p.runs.map((r: Any) => r.name)).size, p.runs.length, 'each boot its own account');
-  assert.equal(p.runs.length, 68); // + OT3-1131 part 2: ?meshmerge=0, ?meshrepair=0, ?meshfoliage=1; + OT3-1175: Overcast x2 and Clear ?wxlight=0 (the Clear default is the noon base boot); + OT3-1185's two; + OT3-1192's ?ssao=1 (its Overcast base is OT3-1175's Overcast default boot); + OT3-1157's two; + OT3-1199's three (its bases shared) and OT3-1216's five rain boots; + OT3-1186's eight (ash x4, dusk x2, dawn x2) and OT3-1115's two; + OT3-1306 (9) and OT3-1335 (4), the realistic water on against off
+  assert.equal(p.runs.length, 72); // + OT3-1110 steps 2-3: the noon hdr boot, dusk base and hdr, the night hdr (its base is OT3-1104's); + OT3-1131 part 2: ?meshmerge=0, ?meshrepair=0, ?meshfoliage=1; + OT3-1175: Overcast x2 and Clear ?wxlight=0 (the Clear default is the noon base boot); + OT3-1185's two; + OT3-1192's ?ssao=1 (its Overcast base is OT3-1175's Overcast default boot); + OT3-1157's two; + OT3-1199's three (its bases shared) and OT3-1216's five rain boots; + OT3-1186's eight (ash x4, dusk x2, dawn x2) and OT3-1115's two; + OT3-1306 (9) and OT3-1335 (4), the realistic water on against off
   // The default page on high at the scenario's hour is the baseline of five tickets, and boots once
   // (OT3-925's base is the same page at the sun's hour: another boot).
   const base = p.runs.find((r: Any) => r.query === '&tier=high' && r.weather === 'clear' && r.hour === null);
@@ -135,7 +135,7 @@ test('look-ab selection: tickets, variants pull their baseline in, weather switc
   assert.deepEqual(q.runs.map((r: Any) => r.uses.map((u: Any) => `${u.ticket}:${u.variant}`).join(' ')), ['OT3-956:mid-objshadow', 'OT3-956:mid-base']);
   const asIs = m.buildPlan({ weatherOn: false });
   for (const r of asIs.runs) assert.equal(r.weather, r.uses[0].ticket === 'OT3-958' ? 'foggy' : r.uses[0].ticket === 'OT3-1175' ? r.uses[0].variant.includes('overcast') ? 'overcast' : 'clear' : r.uses[0].ticket === 'OT3-1192' ? 'overcast' : r.uses[0].ticket === 'OT3-1216' ? 'rain' : r.uses[0].ticket === 'OT3-1186' ? 'ash' : r.uses[0].ticket === 'OT3-1186-dawn' ? 'foggy' : null);
-  assert.equal(asIs.runs.length, 69, 'OT3-1175 names its weather per variant, so its Clear default is not the as-is base boot');
+  assert.equal(asIs.runs.length, 73, 'OT3-1175 names its weather per variant, so its Clear default is not the as-is base boot');
   for (const r of m.buildPlan({ tickets: ['958'], fogWeather: 'ash' }).runs) assert.equal(r.weather, 'ash');
   assert.throws(() => m.buildPlan({ tickets: ['999'] }), /unknown ticket "999"/);
   assert.throws(() => m.queryOf('ultra', {}), /unknown tier/);
@@ -303,6 +303,7 @@ test('look-ab poses: every view an absolute pose, face: turns to its yaw/pitch f
   assert.ok(lua.includes("local fx, fy, fz = cmd:match('^face:(-?[%d.]+),(-?[%d.]+),(-?[%d.]+)$')")
     && lua.includes('tonumber(fz) - (p.z + 100)'), 'luaFace above is player.lua\'s face: (eye at z + 100)');
   for (const [name, v] of Object.entries(m.VIEWS) as [string, Any][]) {
+    if (v.walkout) continue; // OT3-1110: faces where the door puts the body (look-ab walkout test)
     const pose = m.poseOf(name);
     assert.deepEqual([pose.x, pose.y], [m.SPOTS[v.spot].x, m.SPOTS[v.spot].y], `${name}: at its spot`);
     assert.ok(Math.abs(v.yaw) <= 180 && Math.abs(v.pitch) < 60, `${name}: a sane angle`);
@@ -321,6 +322,21 @@ test('look-ab poses: every view an absolute pose, face: turns to its yaw/pitch f
   assert.equal(m.angleDiff(179, -179), -2);
   assert.equal(m.angleDiff(-170, 170), 20);
   srcMatch(m.faceCommand({ x: 0, y: 0, z: 0 }, 90, 0), /^face:100000\.0,0\.0,100\.0$/, 'no exponent, no -0');
+});
+
+test('OT3-1110: the hdr boots (float scene, filmic, adaptation) at noon, dusk and night', opts, async () => {
+  const m = await lib();
+  // The hdr variants: float scene, filmic and adaptation, read back from settings.cfg.
+  assert.deepEqual(m.expectedSettings({ floatscene: 1, filmic: 1, adapt: 1 }).map((e: Any) => `${e.key}=${e.value}`).sort(),
+    ['web eye adaptation=true', 'web filmic=true', 'web float scene=true']);
+  const p = m.buildPlan({ tickets: ['1110'] });
+  assert.deepEqual(p.runs.map((r: Any) => `${r.query}|${r.hour}`), [
+    '&tier=high|null', '&tier=high&floatscene=1|null', '&tier=high&adapt=1&filmic=1&floatscene=1|null',
+    '&tier=high|19', '&tier=high&adapt=1&filmic=1&floatscene=1|19', '&tier=high|23', '&tier=high&adapt=1&filmic=1&floatscene=1|23']);
+  const night = p.runs.find((r: Any) => r.hour === 23 && r.query.includes('adapt=1'));
+  assert.deepEqual(night.asserts, ['shaders', 'levels'], 'the night hdr boot keeps the dark levels without the dither');
+  const hdrNoon = p.runs.find((r: Any) => r.hour === null && r.query.includes('adapt=1'));
+  assert.deepEqual(hdrNoon.uses.map((u: Any) => u.ticket), ['OT3-1110']);
 });
 
 test('look-ab pose check: position, body and camera read back within tolerance, or a reason', opts, async () => {
@@ -499,12 +515,11 @@ test('OT3-925: two boots at the sun\'s hour (?sunglare=0 and the default), their
   // In the full plan the noon base and the sun's base are two boots of the same page.
   const all = m.buildPlan();
   const highs = all.runs.filter((r: Any) => r.query === '&tier=high' && r.weather === 'clear');
-  assert.deepEqual(highs.map((r: Any) => r.hour), [null, m.SUN_HOUR, m.NIGHT_HOUR]);
+  assert.deepEqual(highs.map((r: Any) => r.hour), [null, m.SUN_HOUR, m.NIGHT_HOUR, m.DUSK_HOUR]);
   assert.ok(m.planMinutes(p) >= 2 * 6);
   assert.equal(m.buildPlan({ tickets: ['925'], variants: ['high-base'] }).runs.length, 2, 'the variant pulls its base in');
   // Only the sun's boot carries the glare assert: the noon high-base boot the other tickets share does not.
-  // (OT3-1115's god rays boot at the sun's hour is ?godrays=1: a boot of its own, off by default.)
-  assert.deepEqual(highs.map((r: Any) => r.asserts), [[], ['glare'], ['levels']]);
+  assert.deepEqual(highs.map((r: Any) => r.asserts), [[], ['glare'], ['levels'], []]);
 });
 
 test('OT3-925: glareVerdict passes the wash the engine adds and nothing else', opts, async () => {
