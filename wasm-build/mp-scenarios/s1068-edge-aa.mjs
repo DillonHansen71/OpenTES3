@@ -34,9 +34,11 @@
 //   only, not the scene that moved between frames); the HUD's own pixels must not change with the
 //   pass (edge-aa.mjs hudCheck: the GUI is drawn after the chain, so text and bars stay sharp).
 //   OT3-1283: "texture softened" counts still flat pixels only (the back frame says which moved;
-//   FLAT_CHANGE_MAX 0.04, the note's recommendation, a look call).
-//   OT3-1295: water-and-sky views (sparse) are judged on the sparse scene rule and their "back on"
-//   by hard steps.
+//   FLAT_CHANGE_MAX 0.04, the note's recommendation, a look call). OT3-1295: water-and-sky views
+//   (sparse) are judged on the sparse scene rule and their "back on" by hard steps. OT3-1300: a fixed
+//   zoom where a view names one (seyda-coast: the tree line), and on high and mid three more views:
+//   Fargoth 1.5 m away (hair), seyda-street at 23:00 (stars), the Balmora Mages Guild at 23:00 (far
+//   candles).
 //   THE SWITCH (EDGEAA_SWITCH, default on): one more boot with ?postaa=0 must load the chain with
 //   "[pp] edge antialiasing off" (the setting the Options checkbox writes).
 // Out: harness-out/edge-aa/: <renderer>-<tier>-<view>-{on,off,zoom}.png, the HUD frames,
@@ -70,8 +72,9 @@ import { sampleExpr } from '../webgpu-accept-sky.mjs';
 import { POST_NO_MODULE_RE, toggleSame } from '../webgpu-accept.mjs';
 import { chromeCpuSnapshot, cpuUsage } from '../gpu-memory.mjs';
 import { AB_HOUR, AB_WEATHER } from '../renderer-ab.mjs';
-import { BOOT_LINE_RE, COST_VIEWS, PP_OFF, PP_ON, TIERS, backSame, bootState, costSummary, edgeAaPlan, edgeAaSheet, edgeChange, hardSteps, hudCheck, runMinutes,
+import { BOOT_LINE_RE, COST_VIEWS, PP_OFF, PP_ON, TIERS, backSame, bootState, costSummary, edgeAaPlan, edgeAaSheet, edgeChange, fixedZoomBox, hardSteps, hudCheck, runMinutes,
   shotName, sideBySide, viewCost, viewVerdict, zoomBox } from '../edge-aa.mjs';
+import { enterDoor } from './_journey.mjs';
 
 const list = (k, d) => {
   const v = (process.env[k] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -162,9 +165,21 @@ export default async function run(ctx) {
     return { ...r, files: ['shown-on', 'shown-off', 'hidden-off', 'shown-off2', 'hidden-off2', 'hidden-on'].map(f) };
   }
 
+  /** What pass.shot judges a view by: night and interiors on the dim rule, water and sky on the sparse one. */
+  const judge = (v) => ({ night: v.night, dim: v.dim, sparse: v.sparse });
 
-  /** What pass.shot judges a view by: water and sky on the sparse rule (OT3-1295). */
-  const judge = (v) => ({ sparse: v.sparse });
+  /** OT3-1300: the player 1.5 m in front of the NPC, looking at it (a SetPos run in the NPC's own context). */
+  async function standBeforeNpc(c, v) {
+    const p = await poseNow(c);
+    const yaw = (v.yaw * Math.PI) / 180;
+    const dx = -Math.round(v.npc.distance * Math.sin(yaw)), dy = -Math.round(v.npc.distance * Math.cos(yaw));
+    await runLine(ctx, c, v.npc.rec, `Player->SetPos X, ( GetPos X + ${dx} )`);
+    await runLine(ctx, c, v.npc.rec, `Player->SetPos Y, ( GetPos Y + ${dy} )`);
+    await runLine(ctx, c, v.npc.rec, 'Player->SetPos Z, ( GetPos Z )');
+    await ctx.sleep(3000);
+    const q = await poseNow(c);
+    ctx.log(`  ${v.key}: stood before ${v.npc.rec}: ${Math.round(p?.x)},${Math.round(p?.y)} -> ${Math.round(q?.x)},${Math.round(q?.y)}, ${v.npc.distance} u away`);
+  }
 
   async function doView(c, tier, v) {
     const row = { tier, key: v.key, what: v.what, look: v.look };
@@ -176,7 +191,7 @@ export default async function run(ctx) {
       row.onFile = a.shot.file;
       const on1 = await measure(c, SAMPLE_S * 1000);
       await toggle(c, PP_OFF);
-      const chk = poseCheck(v, await poseNow(c));
+      const chk = v.free ? { ok: true } : poseCheck(v, await poseNow(c));
       if (!chk.ok) await reachPose(ctx, c, v, { snap: chk.moved, rec: v.ref });
       const b = await pass.shot(c, nOff, { what: `${v.what} -- edge AA off`, settle: false, sample: 1, ...judge(v) });
       names.push(nOff);
@@ -196,7 +211,7 @@ export default async function run(ctx) {
       for (const m of row.verdict.reasons) fail(m);
       if (GATE) for (const m of row.verdict.gate) fail(`${m} (EDGEAA_GATE)`);
       row.cost = viewCost({ on1, off, on2 });
-      const box = zoomBox(b.img, a.img);
+      const box = v.zoom ? fixedZoomBox(b.img, v.zoom) : zoomBox(b.img, a.img); // OT3-1300: a fixed crop where the view names one
       row.zoom = box;
       row.zoomFile = `${R}-${tier}-${v.key}-zoom.png`;
       writeFileSync(join(OUT, row.zoomFile), encodePng(sideBySide(b.img, a.img, box, 4)));
@@ -230,16 +245,32 @@ export default async function run(ctx) {
       const filed = await forceWeather(ctx, c, PLAN.regions, AB_WEATHER);
       for (const r of PLAN.regions) if (!filed.includes(r)) failures.push(`${run.tier}: Clear not filed in ${r} (ChangeWeather on Fargoth)`);
       ctx.log(`  camera ${await setupCamera(ctx, c)}`);
-      let spot = null, hudDone = !run.hudCheck;
+      let spot = null, hudDone = !run.hudCheck, hour = AB_HOUR;
       for (const v of run.views) {
         try {
-          const first = v.spot !== spot;
-          await reachPose(ctx, c, v, { snap: first, rec: v.ref });
-          if (first) {
+          // OT3-1300: the night views rest the clock to their hour once, and Clear is filed again.
+          if (v.hour !== hour) {
+            const hh = await pinHour(ctx, c, v.hour);
+            ctx.log(`  hour ${hh.h0} -> ${hh.hour} (want ${v.hour})${hh.problem ? ` WRONG: ${hh.problem}` : ''}`);
+            if (hh.problem) failures.push(`${run.tier} ${v.key}: ${hh.problem}`);
+            hour = v.hour;
+            await forceWeather(ctx, c, PLAN.regions, AB_WEATHER);
+            spot = null; // the sky is waited for again
+          }
+          if (v.interior) {
+            await enterDoor(ctx, c, v.interior);
+            await ctx.sleep(2000);
             spot = v.spot;
-            const sky = await awaitSky(ctx, c, AB_WEATHER, { timeoutS: SKY_S });
-            if (sky.mirror && !sky.arrived) failures.push(`${run.tier} ${v.key}: the sky is not Clear after ${sky.waitedS} s: ${sky.reason}`);
-            await reachPose(ctx, c, v, { snap: false, rec: v.ref });
+          } else {
+            const first = v.spot !== spot;
+            await reachPose(ctx, c, v, { snap: first, rec: v.ref });
+            if (first) {
+              spot = v.spot;
+              const sky = await awaitSky(ctx, c, AB_WEATHER, { timeoutS: SKY_S });
+              if (sky.mirror && !sky.arrived) failures.push(`${run.tier} ${v.key}: the sky is not Clear after ${sky.waitedS} s: ${sky.reason}`);
+              await reachPose(ctx, c, v, { snap: false, rec: v.ref });
+            }
+            if (v.npc) await standBeforeNpc(c, v);
           }
           if (!hudDone) {
             hudDone = true;

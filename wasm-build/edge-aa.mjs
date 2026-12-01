@@ -12,7 +12,8 @@
 // disable / enable, the calls the post-processor HUD makes), so the off and on frames of a view are
 // the same world a few seconds apart (no second boot: NPCs, clouds and the streamed land stay).
 
-import { AB_SCENES, frameSummary, quantile } from './renderer-ab.mjs';
+import { AB_HOUR, AB_SCENES, frameSummary, quantile } from './renderer-ab.mjs';
+import { placeNamed } from './drawup.mjs';
 
 /** The technique and the live toggle (pptoggle.lua). */
 export const TECHNIQUE = 'edgeaa';
@@ -38,12 +39,32 @@ export function bootState(lines) {
  */
 export const EDGE_VIEWS = [
   { scene: 'Seyda Neen', name: 'street', look: 'roof edges and the eaves of the shacks against the sky, the fence and lamp posts down the street' },
+  // OT3-1295 (AA3): the views that are mostly water and sky. Their frames are real but carry few
+  // colours (182-197 at 4 bits, 8-21% one colour on release 5), so they are judged on the sparse rule
+  // (webgpu-walk.mjs isScene sparse), and their "back on" frame is judged by hard steps: the water
+  // moves in 20 s, so SSIM against the first picture fails a toggle that undid itself.
   { scene: 'Seyda Neen', name: 'shore', sparse: true, look: 'the dock posts and planks against the water, the far shore line' },
-  { scene: 'Seyda Neen', name: 'coast', sparse: true, look: 'the Bitter Coast tree line against the sky, trunks and branches' },
+  // OT3-1300 (AA4): the zoom is the tree line, not the change map's maximum (open water).
+  // zoom: the box's top-left as fractions of the frame (fx, fy) and its size in pixels (w, h).
+  { scene: 'Seyda Neen', name: 'coast', sparse: true, zoom: { fx: 0.73, fy: 0.24, w: 220, h: 180 }, look: 'the Bitter Coast tree line against the sky, trunks and branches' },
   { scene: 'Balmora', name: 'rooftops', look: 'the long near-horizontal roof lines below the strider port, the canal walls' },
   { scene: 'Balmora', name: 'east-bank', look: 'the rows of roofs on the east bank, their silhouettes on the hills' },
   { scene: 'Balmora', name: 'street', sparse: true, look: 'walls, stair rails and roof overhangs down the street' },
+  // OT3-1300 (AA4): what the noon exteriors do not cover (the skin note's K2, the night-sky note's
+  // N3, the fire note's FL2). `extra` views run on EXTRA_TIERS only. Order matters: the noon
+  // close-up first (it moves the player next to Fargoth), then the night ones (the clock is rested to
+  // `hour` once, for every view after it).
+  // npc: the PLAYER is moved to 150 units (1.5 m) from the NPC, along the view yaw (a SetPos run in
+  // the NPC's script context: the peer owns NPCs, so the client cannot move one). `base` is the
+  // AB_SCENES view whose pose the view starts from; `free` skips the pose re-check (the pose is the
+  // one the move or the door gave).
+  { scene: 'Seyda Neen', name: 'npc-close', base: 'coast', extra: true, free: true, npc: { rec: 'fargoth', distance: 150 }, zoom: { fx: 0.415, fy: 0.2, w: 220, h: 180 },
+    look: "Fargoth's head at 1.5 m: hair strands and the ear against the background (K2)" },
+  { scene: 'Seyda Neen', name: 'street-night', base: 'street', extra: true, hour: 23, night: true, look: 'stars over the roofs: point lights that crawl and flicker without AA (N3)' },
+  { scene: 'Balmora', name: 'mages-night', extra: true, hour: 23, night: true, free: true, interior: 'balmora-mages', look: 'far candles in the Mages Guild: single-pixel lights (FL2)' },
 ];
+/** The tiers that take the extra views (OT3-1300: "on mid and high"). */
+export const EXTRA_TIERS = ['high', 'mid'];
 
 /** The tiers whose cost is measured (?tier=); the first takes every view and the HUD check. */
 export const TIERS = ['high', 'mid', 'low'];
@@ -61,13 +82,24 @@ export const shotName = (tier, key, state) => `${tier}-${key}-${state}`;
  */
 export function edgeAaPlan({ tiers = TIERS, views = [], costViews = COST_VIEWS } = {}) {
   const all = EDGE_VIEWS.map((v) => {
+    const common = { key: viewKey(v), scene: v.scene, name: v.name, hour: v.hour ?? AB_HOUR, night: !!v.night, dim: !!v.interior, sparse: !!v.sparse,
+      free: !!v.free, extra: !!v.extra, zoom: v.zoom ?? null, npc: v.npc ?? null, look: v.look };
     const sc = AB_SCENES.find((s) => s.scene === v.scene);
     if (!sc) throw new Error(`no AB_SCENES entry for ${v.scene}`);
-    const ab = sc.views.find((x) => x.name === v.name);
-    if (!ab) throw new Error(`${v.scene} has no view ${v.name} in AB_SCENES`);
+    if (v.interior) {
+      // An interior: entered through its own door (_journey.mjs enterDoor); x/y/z are the spot outside it.
+      const place = placeNamed(v.interior);
+      if (!place?.interior) throw new Error(`no interior place ${v.interior} in drawup.mjs PLACES`);
+      const o = place.interior.outside;
+      return { ...common, spot: `${v.scene}/${v.interior}`, interior: place.interior, x: o.x, y: o.y, z: o.z, yaw: place.yaw, pitch: place.pitch,
+        what: place.what, ref: sc.ref, regions: [...sc.regions] };
+    }
+    const asked = v.base ?? v.name;
+    const ab = sc.views.find((x) => x.name === asked);
+    if (!ab) throw new Error(`${v.scene} has no view ${asked} in AB_SCENES`);
     const at = sc.spots[ab.spot];
-    return { key: viewKey(v), scene: v.scene, name: v.name, spot: `${v.scene}/${ab.spot}`, x: at.x, y: at.y, z: at.z, yaw: ab.yaw, pitch: ab.pitch,
-      what: ab.what, look: v.look, sparse: !!v.sparse, ref: sc.ref, regions: [...sc.regions] };
+    return { ...common, interior: null, spot: `${v.scene}/${ab.spot}`, x: at.x, y: at.y, z: at.z, yaw: ab.yaw, pitch: ab.pitch,
+      what: v.npc ? `${ab.what}; ${v.npc.rec} 1.5 m in front` : ab.what, ref: sc.ref, regions: [...sc.regions] };
   });
   const pick = (keys) => {
     const k = (keys ?? []).map((x) => String(x).trim()).filter(Boolean);
@@ -80,9 +112,15 @@ export function edgeAaPlan({ tiers = TIERS, views = [], costViews = COST_VIEWS }
   if (!ts.length) throw new Error('no tier');
   for (const t of ts) if (!/^(low|mid|high)$/.test(t)) throw new Error(`not a tier: ${t}`);
   if (new Set(ts).size !== ts.length) throw new Error(`a tier twice: ${ts.join(',')}`);
-  const first = pick(views);
-  const rest = pick(costViews);
-  const runs = ts.map((tier, i) => ({ tier, hudCheck: i === 0, views: i === 0 ? first : rest }));
+  const named = (views ?? []).map((x) => String(x).trim()).filter(Boolean);
+  const extraKeys = all.filter((v) => v.extra).map((v) => v.key);
+  const runs = ts.map((tier, i) => {
+    const extras = EXTRA_TIERS.includes(tier);
+    const vs = i === 0
+      ? (named.length ? pick(named) : all.filter((v) => !v.extra || extras))
+      : pick([...(costViews ?? []), ...(extras ? extraKeys : [])]);
+    return { tier, hudCheck: i === 0, views: vs };
+  });
   const regions = [...new Set(all.flatMap((v) => v.regions))];
   return { runs, regions, views: all.map((v) => v.key) };
 }
@@ -90,7 +128,7 @@ export function edgeAaPlan({ tiers = TIERS, views = [], costViews = COST_VIEWS }
 /** Budget of one run in minutes: the boot and the world (~9), then per view the settle and three windows. */
 export function runMinutes(run, { sampleS = 8, toggleS = 2, skyS = 180 } = {}) {
   const spots = new Set(run.views.map((v) => v.spot)).size;
-  return 9 + skyS / 60 + spots * 1.5 + run.views.length * (30 + 3 * (sampleS + toggleS + 6)) / 60 + (run.hudCheck ? 1.5 : 0);
+  return 9 + skyS / 60 + spots * 1.5 + run.views.length * (30 + 3 * (sampleS + toggleS + 6)) / 60 + (run.hudCheck ? 2 : 0) + run.views.filter((v) => v.hour !== AB_HOUR).length * 0.5 + (run.views.some((v) => v.hour !== AB_HOUR) ? 2 : 0) + run.views.filter((v) => v.interior).length * 2;
 }
 
 // ---- reading the frames ---------------------------------------------------------------------
@@ -248,6 +286,14 @@ export function backSame(on, back, tol = BACK_STEPS_TOL) {
   return { same, reason: same ? null : `hard steps ${on.steps} on, ${back.steps} back on (${Math.round(rel * 1000) / 10}% apart, want <= ${Math.round(tol * 100)}%)` };
 }
 
+/** OT3-1300 (AA4): a fixed crop: `zoom` { fx, fy, w, h } (top-left as fractions of the frame, size in px), clamped inside `img`. */
+export function fixedZoomBox(img, { fx, fy, w = 220, h = 180 }) {
+  const cw = Math.min(w, img.width), chh = Math.min(h, img.height);
+  const x = Math.max(0, Math.min(img.width - cw, Math.round(fx * img.width)));
+  const y = Math.max(0, Math.min(img.height - chh, Math.round(fy * img.height)));
+  return { x, y, w: cw, h: chh };
+}
+
 /** The window of `w` x `h` px (a grid of steps) where the pass changed the most edge pixels: { x, y, w, h }. */
 export function zoomBox(off, on, { w = 160, h = 90, changed = CHANGE.changed } = {}) {
   const W = off.width, H = off.height;
@@ -306,7 +352,6 @@ export function sideBySide(off, on, box, scale = 4) {
  */
 export const FLAT_CHANGE_MAX = 0.04;
 export const EDGE = { minChanged: 0.001, minDrop: 0.15, maxFlat: FLAT_CHANGE_MAX };
-
 export function viewVerdict({ off, on, change }, t = EDGE) {
   const reasons = [], gate = [];
   if (!change || !(change.changedShare >= t.minChanged)) reasons.push(`the pass did not change the frame (${change ? `${Math.round(change.changedShare * 10000) / 100}% of pixels` : 'no change map'}): toggle not applied, or no edge AA in this engine`);

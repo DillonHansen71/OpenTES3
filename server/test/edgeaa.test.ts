@@ -242,21 +242,24 @@ const jagged = (w = 160, h = 90) => img(w, h, (x, y) => (y > 30 + Math.floor(x *
 // The same line with each pixel at its coverage (what an edge AA pass converges to).
 const smooth = (w = 160, h = 90) => img(w, h, (x, y) => { const c = Math.max(0, Math.min(1, y - (30 + x * SLOPE))); return 220 - 180 * c; });
 
-test('s1068 plan: six fixed views of Seyda Neen and Balmora, the first tier takes them all and the HUD check, the others their cost views', wb, async () => {
+test('s1068 plan: six fixed views of Seyda Neen and Balmora (+ three extra on high and mid), the first tier takes them and the HUD check, the others their cost views', wb, async () => {
   const m = await lib();
   const p = m.edgeAaPlan();
   assert.deepEqual(p.runs.map((r: Any) => r.tier), ['high', 'mid', 'low']);
   assert.deepEqual(p.runs.map((r: Any) => r.hudCheck), [true, false, false]);
-  assert.deepEqual(p.runs[0].views.map((v: Any) => v.key), ['seyda-street', 'seyda-shore', 'seyda-coast', 'balmora-rooftops', 'balmora-east-bank', 'balmora-street']);
-  assert.deepEqual(p.runs[1].views.map((v: Any) => v.key), ['seyda-street', 'balmora-rooftops']);
+  const noon = ['seyda-street', 'seyda-shore', 'seyda-coast', 'balmora-rooftops', 'balmora-east-bank', 'balmora-street'];
+  const extra = ['seyda-npc-close', 'seyda-street-night', 'balmora-mages-night'];
+  assert.deepEqual(p.runs[0].views.map((v: Any) => v.key), [...noon, ...extra]);
+  assert.deepEqual(p.runs[1].views.map((v: Any) => v.key), ['seyda-street', 'balmora-rooftops', ...extra]);
+  assert.deepEqual(p.runs[2].views.map((v: Any) => v.key), ['seyda-street', 'balmora-rooftops'], 'low takes no extra view');
   assert.deepEqual(p.regions, ['Bitter Coast Region', 'West Gash Region']);
   for (const v of p.runs[0].views) {
     assert.ok(Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.yaw) && Number.isFinite(v.pitch), v.key);
     assert.ok(v.look.length > 10 && v.ref, v.key);
   }
-  // Contiguous per spot: a run snaps once per spot.
+  // Contiguous per spot: a run snaps once per spot (the hour changes for the last two, so they follow the noon ones).
   const spots = p.runs[0].views.map((v: Any) => v.spot);
-  assert.deepEqual(spots.filter((s: string, i: number) => i === 0 || s !== spots[i - 1]), [...new Set(spots)]);
+  assert.deepEqual(spots.filter((s: string, i: number) => i === 0 || s !== spots[i - 1]).slice(0, 3), ['Seyda Neen/spawn', 'Balmora/port', 'Balmora/street']);
   assert.deepEqual(m.edgeAaPlan({ tiers: ['low'], views: ['balmora-street'] }).runs.map((r: Any) => [r.tier, r.views.map((v: Any) => v.key)]), [['low', ['balmora-street']]]);
   assert.throws(() => m.edgeAaPlan({ tiers: ['ultra'] }), /not a tier/);
   assert.throws(() => m.edgeAaPlan({ views: ['vivec-canton'] }), /unknown view/);
@@ -445,6 +448,31 @@ test('s1068 zoom and cost: the crop lands on the edge; the cost is on (both wind
   srcMatch(html, /50% fewer/);
 });
 
+test('OT3-1300 (AA4): a fixed zoom per view (the tree line), and night, close-NPC and far-candle views on high and mid', wb, async () => {
+  const m = await lib();
+  const v = Object.fromEntries(m.edgeAaPlan().runs[0].views.map((x: Any) => [x.key, x]));
+  assert.deepEqual(v['seyda-coast'].zoom, { fx: 0.73, fy: 0.24, w: 220, h: 180 });
+  assert.equal(v['seyda-street'].zoom, null);
+  const frame = { width: 1280, height: 720, data: new Uint8Array(0) };
+  assert.deepEqual(m.fixedZoomBox(frame, v['seyda-coast'].zoom), { x: 934, y: 173, w: 220, h: 180 });
+  assert.deepEqual(m.fixedZoomBox(frame, { fx: 0.99, fy: 0.99, w: 220, h: 180 }), { x: 1060, y: 540, w: 220, h: 180 }, 'clamped inside the frame');
+  assert.equal(v['seyda-street-night'].hour, 23);
+  assert.equal(v['seyda-street-night'].night, true);
+  assert.equal(v['seyda-street'].hour, 12);
+  assert.equal(v['seyda-npc-close'].npc.rec, 'fargoth');
+  assert.equal(v['seyda-npc-close'].npc.distance, 150, '1.5 m');
+  assert.equal(v['seyda-npc-close'].free, true);
+  assert.equal(v['balmora-mages-night'].hour, 23);
+  assert.equal(v['balmora-mages-night'].dim, true);
+  assert.equal(v['balmora-mages-night'].interior.cell, 'Balmora, Guild of Mages');
+  // The clock is rested once: the noon views come first, the 23:00 ones last.
+  const hours = m.edgeAaPlan().runs[0].views.map((x: Any) => x.hour);
+  assert.deepEqual(hours, [...hours].sort((a: number, b: number) => a - b));
+  // Low takes none of the extras; mid takes all.
+  assert.equal(m.edgeAaPlan({ tiers: ['mid'] }).runs[0].views.filter((x: Any) => x.extra).length, 3);
+  assert.equal(m.edgeAaPlan({ tiers: ['low'] }).runs[0].views.filter((x: Any) => x.extra).length, 0);
+});
+
 test('s1068 scenario: toggles the pass live through pp:, checks the HUD with ToggleMenus, is a measurement, is documented', wb, () => {
   const dir = join(ROOT, 'wasm-build', 'mp-scenarios');
   assert.deepEqual(readdirSync(dir).filter((f) => /^s1068-/.test(f)), ['s1068-edge-aa.mjs'], 'one scenario with the id');
@@ -457,6 +485,7 @@ test('s1068 scenario: toggles the pass live through pp:, checks the HUD with Tog
   srcMatch(s, /edgeChange\(b\.img, a\.img, \{ back \}\)/, 'OT3-1283: still pixels only');
   srcMatch(s, /hudCheck\(\{ hudOn, hudOff, bareOn, bareOff, hudOff2, bareOff2 \}\)/, 'OT3-1289');
   srcMatch(s, /v\.sparse \? backSame/, 'OT3-1295');
+  srcMatch(s, /v\.zoom \? fixedZoomBox/, 'OT3-1300');
   srcMatch(s, /&postaa=0/);
   srcMatch(s, /POST_NO_MODULE_RE/);
   srcMatch(read('wasm-build', 'mp-scenarios', 'JOURNEY.md'), /^\| s1068 \| s1068-edge-aa\.mjs \|/m);
