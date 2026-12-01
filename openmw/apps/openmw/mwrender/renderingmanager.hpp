@@ -3,6 +3,7 @@
 #ifndef OPENMW_MWRENDER_RENDERINGMANAGER_H
 #define OPENMW_MWRENDER_RENDERINGMANAGER_H
 
+#include "webfog.hpp"
 #include "objects.hpp"
 #include "renderinginterface.hpp"
 #include "rendermode.hpp"
@@ -237,7 +238,9 @@ namespace MWRender
         float getNearClipDistance() const { return mNearClip; }
         float getViewDistance() const { return mViewDistance; }
 
-        void setViewDistance(float distance, bool delay = false);
+        // OT3-1047: `glide` eases the land fog to the new distance (WebFog::ViewGlide); the culling
+        // distance steps at once either way. Without it the fog follows at once too.
+        void setViewDistance(float distance, bool delay = false, bool glide = false);
 
         float getTerrainHeightAt(const osg::Vec3f& pos, ESM::RefId worldspace);
 
@@ -368,6 +371,7 @@ namespace MWRender
 
         float mNearClip;
         float mViewDistance;
+        WebFog::ViewGlide mFogViewDistance; // OT3-1047: the distance the land fog is clipped to
         bool mFieldOfViewOverridden;
         float mFieldOfViewOverride;
         float mFieldOfView;

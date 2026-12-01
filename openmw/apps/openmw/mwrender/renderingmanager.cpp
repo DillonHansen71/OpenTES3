@@ -811,13 +811,13 @@ namespace MWRender
 
     void RenderingManager::configureFog(const MWWorld::Cell& cell)
     {
-        mFog->configure(mViewDistance, cell);
+        mFog->configure(mFogViewDistance.mInit ? mFogViewDistance.mCur : mViewDistance, cell);
     }
 
     void RenderingManager::configureFog(
         float fogDepth, float underwaterFog, float dlFactor, float dlOffset, const osg::Vec4f& color)
     {
-        mFog->configure(mViewDistance, fogDepth, underwaterFog, dlFactor, dlOffset, color);
+        mFog->configure(mFogViewDistance.mInit ? mFogViewDistance.mCur : mViewDistance, fogDepth, underwaterFog, dlFactor, dlOffset, color);
     }
 
     void RenderingManager::configureAerialHaze(float fogDepthRatio, float height)
@@ -875,6 +875,10 @@ namespace MWRender
 
         updateNavMesh();
         updateRecastMesh();
+
+        // OT3-1047: the land fog's clip distance glides toward the (stepped) view distance
+        if (mFogViewDistance.mInit)
+            mFogViewDistance.step(dt);
 
         if (mUpdateProjectionMatrix)
         {
@@ -1736,9 +1740,13 @@ namespace MWRender
         }
     }
 
-    void RenderingManager::setViewDistance(float distance, bool delay)
+    void RenderingManager::setViewDistance(float distance, bool delay, bool glide)
     {
         mViewDistance = distance;
+        if (glide)
+            mFogViewDistance.set(distance);
+        else
+            mFogViewDistance.snap(distance);
 
         if (delay)
         {

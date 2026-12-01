@@ -11318,6 +11318,23 @@ do
   check('nothing else sets the view distance', others == 0)
 end
 
+-- OT3-1047: a step moves the culling distance at once, the land fog glides (engine: webfog.hpp ViewGlide).
+print('viewdist.lua -- a view-distance step glides the land fog, a pin or a moved ceiling snaps it (OT3-1047)')
+do
+  local src = io.open('./openmw/files/data/scripts/mp/viewdist.lua'):read('*a')
+  check('viewdist.lua passes snap = pinned or ceiling to setViewDistance',
+    src:find("camera.setViewDistance(vd, state.pinned ~= nil or state.why == 'ceiling')", 1, true) ~= nil)
+  local cb = io.open('./openmw/apps/openmw/mwlua/camerabindings.cpp'):read('*a')
+  check('the binding glides the fog unless snap',
+    cb:find('setViewDistance(d, true, !snap.value_or(false))', 1, true) ~= nil)
+  local ctl = require('scripts.mp.viewdistctl')
+  local s = ctl.new(16384)
+  ctl.pin(s, 8192)
+  check('a pinned distance is applied with why = pinned (so the snap holds)', ctl.update(s, 1 / 60, 16384) == 8192 and s.why == 'pinned')
+  s = ctl.new(16384)
+  check('a moved ceiling is applied with why = ceiling', ctl.update(s, 1 / 60, 8192) == 8192 and s.why == 'ceiling')
+end
+
 -- OT3-978: the far shore (the last few thousand units of the ceiling) came back minutes late or never.
 print('viewdistctl.lua -- arrival and sparse spikes do not hold the distance down (OT3-978)')
 do

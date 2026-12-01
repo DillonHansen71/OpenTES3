@@ -218,9 +218,10 @@ test('the web FogManager clips the weather\'s land fog through WebFog::distantLa
   const web = body.slice(body.indexOf('#ifdef __EMSCRIPTEN__'), body.indexOf('#else'));
   srcMatch(web, /WebFog::distantLandFog\(Settings::fog\(\)\.mDistantLandFogStart,\s*Settings::fog\(\)\.mDistantLandFogEnd, dlFactor, dlOffset, viewDistance\)/);
   srcMatch(web, /mLandFogStart = land\.mStart;\s*mLandFogEnd = land\.mEnd;/);
-  // The weather (weather.cpp) passes RenderingManager::mViewDistance, which the Options slider moves.
+  // The weather (weather.cpp) passes the fog's view distance: RenderingManager::mViewDistance as it
+  // glides (OT3-1047), which the Options slider moves (snapping).
   const rm = readFileSync(join(root, 'openmw', 'apps', 'openmw', 'mwrender', 'renderingmanager.cpp'), 'utf8');
-  srcMatch(rm, /mFog->configure\(mViewDistance, fogDepth, underwaterFog, dlFactor, dlOffset, color\);/);
+  srcMatch(rm, /mFog->configure\(mFogViewDistance\.mInit \? mFogViewDistance\.mCur : mViewDistance, fogDepth, underwaterFog, dlFactor, dlOffset, color\);/);
 });
 
 test('?modernfog=0 still turns the distant fog off', page, () => {
