@@ -38,6 +38,9 @@ namespace Settings
         // 30 Hz; 1024 else) and its sleep after 4 s without a stamp (false: the old every-frame passes).
         SettingValue<int> mRippleMapSize{ mIndex, "Water", "ripple map size", makeEnumSanitizerInt({ 512, 1024 }) };
         SettingValue<bool> mWebRippleSleep{ mIndex, "Water", "web ripple sleep" };
+        // OT3-1180 (WR2): run the ripple simulation at the map's rate (up to two steps a frame) below
+        // it; false = the old one step a frame whenever a tick is due.
+        SettingValue<bool> mWebRippleFixedStep{ mIndex, "Water", "web ripple fixed step" };
     };
 }
 

@@ -192,6 +192,10 @@ paths read off the map, which loads 0) and starts them again. `[Water] ripple ma
 map: 512 texels at 5 units a texel stepped at 30 Hz on the page's low tier (the same 2,560-unit area
 and wave speed as 1024 at 2.5 and 60 Hz, an eighth of the work), read by the water shader's defines
 and the WebGPU dispatch. `[Water] web ripple sleep` (page `?ripplesleep=0`) and `?ripplemap=` for an A/B.
+OT3-1180: the simulation keeps the map's rate below it (`RippleStep::stepsFor`, up to two steps a
+frame, each a blobber and a simulation; a step past the first blobs with a stampless, unshifted copy
+state), on WebGL2 and WebGPU alike, so rings spread at 79 units/s at 29 fps instead of 38.
+`[Water] web ripple fixed step` (page `?ripplestep=0`) restores one step a frame.
 
 ### Distant land fog clipped to the view distance
 The page writes one `[Fog] distant land fog start/end` reference for every quality tier
@@ -624,7 +628,7 @@ needs a surface vanilla Lua does not expose; no upstream file is patched for the
 - `openmw/components/settings/categories/camera.hpp` — OT3-1185: `[Camera] web viewmodel depth`
 - `openmw/components/settings/categories/postprocessing.hpp` — OT3-1110: `[Post Processing] web float scene`, `web white point`, `web filmic`, `web eye adaptation`, `web adaptation brighten`, `web adaptation darken`
 - `openmw/components/settings/categories/shaders.hpp` — OT3-1170: `[Shaders] enchant glow emissive`
-- `openmw/components/settings/categories/water.hpp` — OT3-1174: `[Water] ripple map size`, `web ripple sleep`
+- `openmw/components/settings/categories/water.hpp` — OT3-1174: `[Water] ripple map size`, `web ripple sleep`; OT3-1180: `web ripple fixed step`
 - `openmw/components/sceneutil/util.cpp` — OT3-1170: the enchantment glow's own slot (`glowMap`/`glowMapColor`, `enchantGlowNames`)
 - `openmw/components/sceneutil/util.hpp` — OT3-1170: `GlowUpdater::mColorUniform`, `enchantGlowNames`
 - `openmw/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp`

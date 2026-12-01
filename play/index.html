@@ -3637,6 +3637,9 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
            // runs it every exterior frame as before (the A/B's base), ?ripplesleep=1 writes the default.
            'ripple map size = ' + ((/[?&]ripplemap=(512|1024)(?:&|$)/.exec(location.search)||[])[1] || TIER.rippleMap) + '\n' +
            (/[?&]ripplesleep=([01])(?:&|$)/.test(location.search) ? 'web ripple sleep = ' + (RegExp.$1 === '1' ? 'true' : 'false') + '\n' : '') +
+           // OT3-1180: the simulation keeps the map's own rate below it (up to two steps a frame; the
+           // engine default); ?ripplestep=0 steps once a frame as before (the A/B's base), 1 writes it.
+           (/[?&]ripplestep=([01])(?:&|$)/.test(location.search) ? 'web ripple fixed step = ' + (RegExp.$1 === '1' ? 'true' : 'false') + '\n' : '') +
            'small feature culling pixel size = 30.0\n' +
            '[Fog]\n' +
            // Radial fog: intensity by TRUE eye distance instead of per-vertex planar depth.

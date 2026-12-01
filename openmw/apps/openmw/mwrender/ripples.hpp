@@ -66,7 +66,11 @@ namespace MWRender
             // OT3-1174: the first stepping frame after a sleep clears both textures (the blobber
             // reads nothing and stamps nothing: rippleReset, the offset off the map).
             bool mReset = false;
+            // OT3-1180 (WR2): simulation steps this frame (RippleStep::stepsFor). Each step past the
+            // first is a stampless, unshifted blobber pass (a copy, mCopyStateset) and a simulation.
+            int mSteps = 1;
             osg::ref_ptr<osg::StateSet> mStateset;
+            osg::ref_ptr<osg::StateSet> mCopyStateset;
         };
 
         void setupFragmentPipeline();
@@ -101,6 +105,7 @@ namespace MWRender
         // ripple sleep): no passes after RippleStep::kSleepAfter seconds without a stamp.
         RippleStep::Layout mLayout;
         bool mSleepEnabled = true;
+        bool mFixedStep = true; // OT3-1180: [Water] web ripple fixed step
         bool mAsleep = true;
         double mLastStampTime = -1.0;
     };

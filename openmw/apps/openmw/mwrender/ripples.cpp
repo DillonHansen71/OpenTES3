@@ -29,6 +29,7 @@ namespace MWRender
         , mResourceSystem(resourceSystem)
         , mLayout(RippleStep::layoutFor(Settings::water().mRippleMapSize))
         , mSleepEnabled(Settings::water().mWebRippleSleep)
+        , mFixedStep(Settings::water().mWebRippleFixedStep)
     {
         setUseDisplayList(false);
         setUseVertexBufferObjects(true);
@@ -68,6 +69,13 @@ namespace MWRender
             stateset->setAttributeAndModes(new osg::Viewport(0, 0, static_cast<int>(mLayout.mSize), static_cast<int>(mLayout.mSize)));
             mState[i].mStateset = stateset;
         }
+        // OT3-1180: the extra steps' blobber: no stamps, no shift, no reset (a copy of the field).
+        osg::ref_ptr<osg::StateSet> copyStateset = new osg::StateSet;
+        copyStateset->addUniform(new osg::Uniform("offset", osg::Vec2f()));
+        copyStateset->addUniform(new osg::Uniform("positionCount", 0));
+        copyStateset->addUniform(new osg::Uniform("rippleReset", 0));
+        for (State& state : mState)
+            state.mCopyStateset = copyStateset;
 
         for (size_t i = 0; i < mTextures.size(); ++i)
         {
@@ -168,7 +176,6 @@ namespace MWRender
             return;
 
         const double updateFrequency = mLayout.mFrequency; // OT3-1174: 30 Hz with the 512 map
-        const double updatePeriod = 1.0 / updateFrequency;
         const float worldScale = mLayout.mWorldScale;
         const float size = static_cast<float>(mLayout.mSize);
 
@@ -189,11 +196,11 @@ namespace MWRender
             return;
         }
 
-        mRemainingWaveTime += frameDuration;
-        const double ticks = std::floor(mRemainingWaveTime * updateFrequency);
-        mRemainingWaveTime -= ticks * updatePeriod;
-
-        if (ticks == 0)
+        // OT3-1180 (WR2): as many steps as the map's clock owes (at most two), not one a frame
+        // whenever a tick is due: below the map's rate the rings spread at the frame rate's share
+        // of their speed (38 units/s instead of 79 at 29 fps) and lingered as long again.
+        state.mSteps = RippleStep::stepsFor(mRemainingWaveTime, frameDuration, updateFrequency, mFixedStep);
+        if (state.mSteps == 0)
         {
             state.mPaused = true;
             return;
@@ -277,53 +284,69 @@ namespace MWRender
             ext.glBindImageTexture(index, to->id(), 0, GL_FALSE, 0, access, GL_RGBA16F);
         };
 
-        // PASS: Blot in all ripple spawners
+        const auto applyUniforms = [&] {
+            for (const auto& [name, stack] : state.getUniformMap())
+            {
+                if (!stack.uniformVec.empty())
+                    state.getLastAppliedProgramObject()->apply(*(stack.uniformVec.back().first));
+            }
+        };
+        const GLuint groups = static_cast<GLuint>(mLayout.mSize / 16);
+
         state.pushStateSet(frameState.mStateset);
-        state.apply();
-        state.applyAttribute(mProgramBlobber);
-        for (const auto& [name, stack] : state.getUniformMap())
+        // OT3-1180: one step = the blobber (texture 0 -> 1) and the simulation (1 -> 0), so the
+        // field always ends in texture 0, which the water samples. The first step's blobber blots in
+        // the frame's spawners; a further step's (mCopyStateset on top) only copies the field.
+        for (int step = 0; step < frameState.mSteps; ++step)
         {
-            if (!stack.uniformVec.empty())
-                state.getLastAppliedProgramObject()->apply(*(stack.uniformVec.back().first));
-        }
+            if (step == 1)
+            {
+                state.pushStateSet(frameState.mCopyStateset);
+                state.apply();
+            }
+            else if (step == 0)
+                state.apply();
 
-        if (mUseCompute)
-        {
-            bindImage(mTextures[1], 0, GL_WRITE_ONLY_ARB);
-            bindImage(mTextures[0], 1, GL_READ_ONLY_ARB);
+            // PASS: Blot in all ripple spawners
+            state.applyAttribute(mProgramBlobber);
+            applyUniforms();
 
-            ext.glDispatchCompute(static_cast<GLuint>(mLayout.mSize / 16), static_cast<GLuint>(mLayout.mSize / 16), 1);
-            ext.glMemoryBarrier(GL_ALL_BARRIER_BITS);
-        }
-        else
-        {
-            mFBOs[1]->apply(state, osg::FrameBufferObject::DRAW_FRAMEBUFFER);
-            state.applyTextureAttribute(0, mTextures[0]);
-            osg::Geometry::drawImplementation(renderInfo);
-        }
+            if (mUseCompute)
+            {
+                bindImage(mTextures[1], 0, GL_WRITE_ONLY_ARB);
+                bindImage(mTextures[0], 1, GL_READ_ONLY_ARB);
 
-        // PASS: Wave simulation
-        state.applyAttribute(mProgramSimulation);
-        for (const auto& [name, stack] : state.getUniformMap())
-        {
-            if (!stack.uniformVec.empty())
-                state.getLastAppliedProgramObject()->apply(*(stack.uniformVec.back().first));
-        }
+                ext.glDispatchCompute(groups, groups, 1);
+                ext.glMemoryBarrier(GL_ALL_BARRIER_BITS);
+            }
+            else
+            {
+                mFBOs[1]->apply(state, osg::FrameBufferObject::DRAW_FRAMEBUFFER);
+                state.applyTextureAttribute(0, mTextures[0]);
+                osg::Geometry::drawImplementation(renderInfo);
+            }
 
-        if (mUseCompute)
-        {
-            bindImage(mTextures[0], 0, GL_WRITE_ONLY_ARB);
-            bindImage(mTextures[1], 1, GL_READ_ONLY_ARB);
+            // PASS: Wave simulation
+            state.applyAttribute(mProgramSimulation);
+            applyUniforms();
 
-            ext.glDispatchCompute(static_cast<GLuint>(mLayout.mSize / 16), static_cast<GLuint>(mLayout.mSize / 16), 1);
-            ext.glMemoryBarrier(GL_ALL_BARRIER_BITS);
+            if (mUseCompute)
+            {
+                bindImage(mTextures[0], 0, GL_WRITE_ONLY_ARB);
+                bindImage(mTextures[1], 1, GL_READ_ONLY_ARB);
+
+                ext.glDispatchCompute(groups, groups, 1);
+                ext.glMemoryBarrier(GL_ALL_BARRIER_BITS);
+            }
+            else
+            {
+                mFBOs[0]->apply(state, osg::FrameBufferObject::DRAW_FRAMEBUFFER);
+                state.applyTextureAttribute(0, mTextures[1]);
+                osg::Geometry::drawImplementation(renderInfo);
+            }
         }
-        else
-        {
-            mFBOs[0]->apply(state, osg::FrameBufferObject::DRAW_FRAMEBUFFER);
-            state.applyTextureAttribute(0, mTextures[1]);
-            osg::Geometry::drawImplementation(renderInfo);
-        }
+        if (frameState.mSteps > 1)
+            state.popStateSet();
 
         state.popStateSet();
     }

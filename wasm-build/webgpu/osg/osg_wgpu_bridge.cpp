@@ -3321,17 +3321,23 @@ namespace
         // OT3-1174: the instance's map ([Water] ripple map size: 512 on low); the WGSL reads its
         // size from the textures (textureDimensions).
         const std::uint32_t n = static_cast<std::uint32_t>(surface.getRTTSize());
-        auto run = [&](const char* templ, const TextureSource* out, const TextureSource* in) {
+        auto run = [&](const char* templ, const TextureSource* out, const TextureSource* in, const osg::StateSet* uniforms) {
             ComputeSource c;
             c.shader.templateName = templ;
             c.shader.id = templ; // a stable address per module
-            RipplesInputs inputs(state, frameState.mStateset.get(), out, in);
+            RipplesInputs inputs(state, uniforms, out, in);
             c.inputs = &inputs;
             c.invocations = { n, n, 1 };
             Scene::instance().dispatch(c);
         };
-        run("core/ripples_blobber.comp", t1, t0);
-        run("core/ripples_simulate.comp", t0, t1);
+        // OT3-1180 (WR2): the frame's steps, as ripples.cpp draws them: each a blobber (0 -> 1) and
+        // a simulation (1 -> 0); a step past the first blobs with the copy state (no stamps, no shift).
+        for (int step = 0; step < frameState.mSteps; ++step)
+        {
+            const osg::StateSet* blobState = step == 0 ? frameState.mStateset.get() : frameState.mCopyStateset.get();
+            run("core/ripples_blobber.comp", t1, t0, blobState);
+            run("core/ripples_simulate.comp", t0, t1, frameState.mStateset.get());
+        }
     }
 
     bool nameHas(const osg::Drawable* d, const char* part)

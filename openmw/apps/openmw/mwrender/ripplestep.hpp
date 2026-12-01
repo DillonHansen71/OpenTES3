@@ -9,6 +9,7 @@
 //   low: the same 2,560-unit area and wave speed, an eighth of the work; 1024 at 2.5 and 60 Hz
 //   else), and its sleep: after kSleepAfter seconds without a stamp the field has decayed below
 //   1% (0.98 a step, 0.98^240), so both passes stop until the next stamp, which clears the map.
+//   OT3-1180 (WR2): the simulation runs at the map's rate whatever the frame rate (stepsFor).
 
 #include <cmath>
 #include <cstddef>
@@ -30,6 +31,27 @@ namespace MWRender::RippleStep
         if (requestedSize > 0 && requestedSize <= 512)
             return Layout{ 512, 5.f, 30.0 };
         return Layout{ 1024, 2.5f, 60.0 };
+    }
+
+    /// OT3-1180 (WR2): the most simulation steps one frame runs. The wave moves 0.53 texels and
+    /// keeps 0.98 of its amplitude a step, so one step a frame below the map's rate made the rings
+    /// crawl and linger (half speed, twice the half-life at 29 fps). Two catch up down to half the
+    /// rate; a longer hitch drops the rest rather than stalling on a backlog.
+    constexpr int kMaxSteps = 2;
+
+    /// Steps this frame from the clock: adds the frame's duration to `remaining` (seconds not yet
+    /// simulated), takes the whole ticks of `frequency` out and returns how many to run, at most
+    /// maxSteps (fixedStep false: the old rule, one step whenever a tick is due).
+    inline int stepsFor(double& remaining, double frameDuration, double frequency, bool fixedStep = true, int maxSteps = kMaxSteps)
+    {
+        remaining += frameDuration;
+        const double ticks = std::floor(remaining * frequency);
+        remaining -= ticks / frequency;
+        if (ticks <= 0.0)
+            return 0;
+        if (!fixedStep)
+            return 1;
+        return ticks >= maxSteps ? maxSteps : static_cast<int>(ticks);
     }
 
     /// Seconds without a stamp after which the map sleeps.

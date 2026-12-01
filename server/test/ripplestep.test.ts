@@ -69,7 +69,8 @@ test('OT3-1174: ripples.cpp sizes everything from the layout, sleeps, and clears
   // No pass, texture, viewport, dispatch or position math reads the constant any more.
   srcNoMatch(cpp.replace(/\/\/[^\n]*/g, ''), /sRTTSize|sWorldScaleFactor/);
   srcMatch(cpp, /texture->setTextureSize\(static_cast<int>\(mLayout\.mSize\), static_cast<int>\(mLayout\.mSize\)\)/);
-  assert.equal(cpp.match(/glDispatchCompute\(static_cast<GLuint>\(mLayout\.mSize \/ 16\)/g)?.length, 2);
+  srcMatch(cpp, /const GLuint groups = static_cast<GLuint>\(mLayout\.mSize \/ 16\);/);
+  assert.equal(cpp.match(/glDispatchCompute\(groups, groups, 1\)/g)?.length, 2);
   const upd = cpp.slice(cpp.indexOf('void RipplesSurface::updateState'), cpp.indexOf('void RipplesSurface::traverse'));
   srcMatch(upd, /const double updateFrequency = mLayout\.mFrequency;/);
   srcMatch(upd, /if \(mPositionCount > 0\)\s*mLastStampTime = simulationTime;/);
@@ -129,4 +130,54 @@ test('OT3-1174: the WebGPU permutations carry the low tier\'s water and fragment
     const sizes = perms.filter(([x]: [string]) => x === tp).map(([, d]: [string, Any]) => d.rippleMapSize).sort();
     assert.deepEqual(sizes, ['1024.0', '512.0'], tp);
   }
+});
+
+test('OT3-1180: stepsFor runs the map\'s rate at any frame rate (up to two steps a frame); the old rule stepped once a frame', opts, (t) => {
+  const out = runHost(t, `
+    // One second of frames at fps, the steps taken (fixed step and the old rule), at a map rate.
+    auto second = [](double fps, double hz, bool fixedStep) { double rem = 0; int steps = 0; for (int f = 0; f < (int)(fps + 0.5); ++f) steps += stepsFor(rem, 1.0 / fps, hz, fixedStep); return steps; };
+    for (double fps : { 120.0, 60.0, 37.0, 29.0, 20.0, 10.0 })
+      std::printf("%g %d %d %d %d\\n", fps, second(fps, 60, true), second(fps, 60, false), second(fps, 30, true), second(fps, 30, false));
+    // Single frames: ticks 0, 1, 2 and a 5-tick hitch at 60 Hz (the hitch drops the rest: no backlog).
+    double r = 0; int a = stepsFor(r, 0.5 / 60, 60); int b = stepsFor(r, 0.5 / 60, 60);
+    double r2 = 0; int c = stepsFor(r2, 2.0 / 60, 60); double r3 = 0; int d = stepsFor(r3, 5.0 / 60, 60); int e = stepsFor(r3, 0.0, 60);
+    std::printf("single %d %d %d %d %d %d\\n", a, b, c, d, e, kMaxSteps);
+    return 0;`);
+  if (out === null) return;
+  const lines = out.trim().split('\n');
+  const single = lines.pop()!.split(' ').slice(1).map(Number);
+  assert.deepEqual(single, [0, 1, 2, 2, 0, 2], 'half a tick: 0, then 1; two ticks: 2; a 5-tick hitch: 2 and nothing owed after');
+  const rows = Object.fromEntries(lines.map((l) => { const [fps, f60, o60, f30, o30] = l.split(' ').map(Number); return [fps, { f60, o60, f30, o30 }]; }));
+  // 60 Hz map (mid, high): the full rate down to 30 fps; the old rule fell to the frame rate.
+  for (const fps of [120, 60, 37, 29]) assert.ok(Math.abs(rows[fps].f60 - 60) <= 2 || (fps < 30 && rows[fps].f60 >= 2 * fps - 1), `${fps} fps: ${rows[fps].f60} steps`);
+  assert.ok(Math.abs(rows[37].f60 - 60) <= 1 && rows[37].o60 === 37, `37 fps: ${JSON.stringify(rows[37])}`);
+  assert.ok(rows[29].f60 === 58 && rows[29].o60 === 29, `29 fps: ${JSON.stringify(rows[29])}`);
+  assert.equal(rows[10].f60, 20, 'two steps a frame at most');
+  // 30 Hz map (low): the full rate down to 15 fps.
+  assert.ok(Math.abs(rows[20].f30 - 30) <= 1 && rows[20].o30 === 20, `20 fps: ${JSON.stringify(rows[20])}`);
+  // The wave speed the ticket measured: 0.53 texels x 2.5 units a step.
+  const speed = (steps: number) => Math.round(Math.sqrt(0.28) * 2.5 * steps);
+  assert.equal(speed(rows[29].o60), 38, 'the old rule at 29 fps: 38 units/s');
+  assert.ok(speed(rows[29].f60) >= 76, `fixed step at 29 fps: ${speed(rows[29].f60)} units/s (the designed 79 within the 2-step cap)`);
+});
+
+test('OT3-1180: ripples.cpp and the WebGPU bridge run the frame\'s steps (a copy blobber past the first); [Water] web ripple fixed step and ?ripplestep', opts, () => {
+  const cpp = read(...MW, 'ripples.cpp');
+  srcMatch(cpp, /state\.mSteps = RippleStep::stepsFor\(mRemainingWaveTime, frameDuration, updateFrequency, mFixedStep\);/);
+  srcMatch(cpp, /mFixedStep\(Settings::water\(\)\.mWebRippleFixedStep\)/);
+  const draw = cpp.slice(cpp.indexOf('void RipplesSurface::drawImplementation'), cpp.indexOf('osg::Texture* RipplesSurface::getColorTexture'));
+  srcMatch(draw, /for \(int step = 0; step < frameState\.mSteps; \+\+step\)/);
+  srcMatch(draw, /if \(step == 1\)\s*\{\s*state\.pushStateSet\(frameState\.mCopyStateset\);/);
+  srcMatch(draw, /if \(frameState\.mSteps > 1\)\s*state\.popStateSet\(\);\s*state\.popStateSet\(\);/);
+  // Each step ends in texture 0 (what the water samples): blobber 0 -> 1, simulation 1 -> 0.
+  assert.ok(draw.indexOf('mFBOs[1]->apply') < draw.indexOf('mFBOs[0]->apply'));
+  srcMatch(cpp, /copyStateset->addUniform\(new osg::Uniform\("positionCount", 0\)\);/);
+  srcMatch(cpp, /copyStateset->addUniform\(new osg::Uniform\("offset", osg::Vec2f\(\)\)\);/);
+  const bridge = read('wasm-build', 'webgpu', 'osg', 'osg_wgpu_bridge.cpp');
+  srcMatch(bridge, /for \(int step = 0; step < frameState\.mSteps; \+\+step\)\s*\{\s*const osg::StateSet\* blobState = step == 0 \? frameState\.mStateset\.get\(\) : frameState\.mCopyStateset\.get\(\);\s*run\("core\/ripples_blobber\.comp", t1, t0, blobState\);\s*run\("core\/ripples_simulate\.comp", t0, t1, frameState\.mStateset\.get\(\)\);/);
+  srcMatch(read('openmw', 'files', 'settings-default.cfg'), /\nweb ripple fixed step = true\n/);
+  srcMatch(read('openmw', 'components', 'settings', 'categories', 'water.hpp'), /SettingValue<bool> mWebRippleFixedStep\{ mIndex, "Water", "web ripple fixed step" \};/);
+  srcNoMatch(pageCfg('?tier=high'), /web ripple fixed step/);
+  srcMatch(waterOf(pageCfg('?tier=high&ripplestep=0')), /^web ripple fixed step = false$/m);
+  srcMatch(waterOf(pageCfg('?tier=high&ripplestep=1')), /^web ripple fixed step = true$/m);
 });
