@@ -35,6 +35,8 @@
 //   pass (edge-aa.mjs hudCheck: the GUI is drawn after the chain, so text and bars stay sharp).
 //   OT3-1283: "texture softened" counts still flat pixels only (the back frame says which moved;
 //   FLAT_CHANGE_MAX 0.04, the note's recommendation, a look call).
+//   OT3-1295: water-and-sky views (sparse) are judged on the sparse scene rule and their "back on"
+//   by hard steps.
 //   THE SWITCH (EDGEAA_SWITCH, default on): one more boot with ?postaa=0 must load the chain with
 //   "[pp] edge antialiasing off" (the setting the Options checkbox writes).
 // Out: harness-out/edge-aa/: <renderer>-<tier>-<view>-{on,off,zoom}.png, the HUD frames,
@@ -68,7 +70,7 @@ import { sampleExpr } from '../webgpu-accept-sky.mjs';
 import { POST_NO_MODULE_RE, toggleSame } from '../webgpu-accept.mjs';
 import { chromeCpuSnapshot, cpuUsage } from '../gpu-memory.mjs';
 import { AB_HOUR, AB_WEATHER } from '../renderer-ab.mjs';
-import { BOOT_LINE_RE, COST_VIEWS, PP_OFF, PP_ON, TIERS, bootState, costSummary, edgeAaPlan, edgeAaSheet, edgeChange, hardSteps, hudCheck, runMinutes,
+import { BOOT_LINE_RE, COST_VIEWS, PP_OFF, PP_ON, TIERS, backSame, bootState, costSummary, edgeAaPlan, edgeAaSheet, edgeChange, hardSteps, hudCheck, runMinutes,
   shotName, sideBySide, viewCost, viewVerdict, zoomBox } from '../edge-aa.mjs';
 
 const list = (k, d) => {
@@ -161,19 +163,22 @@ export default async function run(ctx) {
   }
 
 
+  /** What pass.shot judges a view by: water and sky on the sparse rule (OT3-1295). */
+  const judge = (v) => ({ sparse: v.sparse });
+
   async function doView(c, tier, v) {
     const row = { tier, key: v.key, what: v.what, look: v.look };
     const fail = (m) => { failures.push(`${tier} ${v.key}: ${m}`); ctx.log(`  ${tier} ${v.key}: FAIL ${m}`); };
     try {
       const nOn = shotName(tier, v.key, 'on'), nOff = shotName(tier, v.key, 'off');
-      const a = await pass.shot(c, nOn, { what: `${v.what} -- edge AA on`, sample: 1 });
+      const a = await pass.shot(c, nOn, { what: `${v.what} -- edge AA on`, sample: 1, ...judge(v) });
       names.push(nOn);
       row.onFile = a.shot.file;
       const on1 = await measure(c, SAMPLE_S * 1000);
       await toggle(c, PP_OFF);
       const chk = poseCheck(v, await poseNow(c));
       if (!chk.ok) await reachPose(ctx, c, v, { snap: chk.moved, rec: v.ref });
-      const b = await pass.shot(c, nOff, { what: `${v.what} -- edge AA off`, settle: false, sample: 1 });
+      const b = await pass.shot(c, nOff, { what: `${v.what} -- edge AA off`, settle: false, sample: 1, ...judge(v) });
       names.push(nOff);
       row.offFile = b.shot.file;
       const off = await measure(c, SAMPLE_S * 1000);
@@ -181,10 +186,11 @@ export default async function run(ctx) {
       const on2 = await measure(c, SAMPLE_S * 1000);
       const backFile = `${R}-${tier}-${v.key}-back.png`;
       const back = await shotPng(c, backFile);
-      const same = toggleSame(compareImages(a.img, back));
-      if (!same.same) fail(`back on, the picture is not the first one: ${same.reason}`);
       row.on = hardSteps(a.img);
       row.off = hardSteps(b.img);
+      // OT3-1295: water moves in 20 s, so a view with water or sky is judged by its hard steps, not by SSIM.
+      const same = v.sparse ? backSame(row.on, hardSteps(back)) : toggleSame(compareImages(a.img, back));
+      if (!same.same) fail(`back on, the picture is not the first one: ${same.reason}`);
       row.change = edgeChange(b.img, a.img, { back }); // OT3-1283: still pixels only
       row.verdict = viewVerdict({ off: row.off, on: row.on, change: row.change });
       for (const m of row.verdict.reasons) fail(m);

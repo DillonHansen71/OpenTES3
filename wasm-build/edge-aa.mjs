@@ -38,11 +38,11 @@ export function bootState(lines) {
  */
 export const EDGE_VIEWS = [
   { scene: 'Seyda Neen', name: 'street', look: 'roof edges and the eaves of the shacks against the sky, the fence and lamp posts down the street' },
-  { scene: 'Seyda Neen', name: 'shore', look: 'the dock posts and planks against the water, the far shore line' },
-  { scene: 'Seyda Neen', name: 'coast', look: 'the Bitter Coast tree line against the sky, trunks and branches' },
+  { scene: 'Seyda Neen', name: 'shore', sparse: true, look: 'the dock posts and planks against the water, the far shore line' },
+  { scene: 'Seyda Neen', name: 'coast', sparse: true, look: 'the Bitter Coast tree line against the sky, trunks and branches' },
   { scene: 'Balmora', name: 'rooftops', look: 'the long near-horizontal roof lines below the strider port, the canal walls' },
   { scene: 'Balmora', name: 'east-bank', look: 'the rows of roofs on the east bank, their silhouettes on the hills' },
-  { scene: 'Balmora', name: 'street', look: 'walls, stair rails and roof overhangs down the street' },
+  { scene: 'Balmora', name: 'street', sparse: true, look: 'walls, stair rails and roof overhangs down the street' },
 ];
 
 /** The tiers whose cost is measured (?tier=); the first takes every view and the HUD check. */
@@ -67,7 +67,7 @@ export function edgeAaPlan({ tiers = TIERS, views = [], costViews = COST_VIEWS }
     if (!ab) throw new Error(`${v.scene} has no view ${v.name} in AB_SCENES`);
     const at = sc.spots[ab.spot];
     return { key: viewKey(v), scene: v.scene, name: v.name, spot: `${v.scene}/${ab.spot}`, x: at.x, y: at.y, z: at.z, yaw: ab.yaw, pitch: ab.pitch,
-      what: ab.what, look: v.look, ref: sc.ref, regions: [...sc.regions] };
+      what: ab.what, look: v.look, sparse: !!v.sparse, ref: sc.ref, regions: [...sc.regions] };
   });
   const pick = (keys) => {
     const k = (keys ?? []).map((x) => String(x).trim()).filter(Boolean);
@@ -232,6 +232,20 @@ export function hudCheck({ hudOn, hudOff, bareOn, bareOff, hudOff2 = null, bareO
   if (mask < t.minMask) return { ok: false, maskPx: mask, changedPx: changed, share, reason: `only ${mask} HUD pixels found (the HUD did not show, or did not hide)` };
   const ok = share <= t.maxShare;
   return { ok, maskPx: mask, changedPx: changed, share, reason: ok ? null : `${changed} of ${mask} HUD pixels changed with the pass (${Math.round(share * 1000) / 10}%): the GUI is anti-aliased` };
+}
+
+/**
+ * OT3-1295 (AA3): "back on" on a view with water or sky: the water moved in 20 s (ssim 0.886, 0.7%
+ * differ on release 5's seyda-coast), so the picture cannot be compared to the first one. The pass
+ * undid itself when the hard steps of the back frame are within `tol` of the on frame's (the off
+ * frame's differ by 30-50%). Returns { same, reason }.
+ */
+export const BACK_STEPS_TOL = 0.05;
+export function backSame(on, back, tol = BACK_STEPS_TOL) {
+  if (!on || !back || !Number.isFinite(on.steps) || !Number.isFinite(back.steps)) return { same: false, reason: 'not compared' };
+  const rel = Math.abs(back.steps - on.steps) / Math.max(1, on.steps);
+  const same = rel <= tol;
+  return { same, reason: same ? null : `hard steps ${on.steps} on, ${back.steps} back on (${Math.round(rel * 1000) / 10}% apart, want <= ${Math.round(tol * 100)}%)` };
 }
 
 /** The window of `w` x `h` px (a grid of steps) where the pass changed the most edge pixels: { x, y, w, h }. */

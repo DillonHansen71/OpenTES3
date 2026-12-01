@@ -267,6 +267,35 @@ test('s1068 plan: six fixed views of Seyda Neen and Balmora, the first tier take
   assert.ok(m.runMinutes(p.runs[0]) > m.runMinutes(p.runs[1]));
 });
 
+test('OT3-1295 (AA3): the water-and-sky views are flagged sparse; the rest are not', wb, async () => {
+  const m = await lib();
+  const v = Object.fromEntries(m.edgeAaPlan().runs[0].views.map((x: Any) => [x.key, x]));
+  for (const k of ['seyda-shore', 'seyda-coast', 'balmora-street']) assert.equal(v[k].sparse, true, k);
+  for (const k of ['seyda-street', 'balmora-rooftops', 'balmora-east-bank']) assert.equal(v[k].sparse, false, k);
+});
+
+test('OT3-1295 (AA3): isScene judges a sparse water-and-sky frame a scene and a blank one not', wb, async () => {
+  const w = await import(join(ROOT, 'wasm-build', 'webgpu-walk.mjs'));
+  // release 5's seyda-coast: 182 colours, 21% in one 4-bit colour: "not a rendered scene" by the day rule.
+  const water = { colours: 182, dominant: 0.21, fineDominant: 0.1, meanLum: 120 };
+  assert.equal(w.isScene(water), false, 'the day rule (200 colours) fails it, which is the bug');
+  assert.equal(w.isScene(water, { sparse: true }), true);
+  assert.equal(w.isScene({ colours: 1, dominant: 1, fineDominant: 1, meanLum: 0 }, { sparse: true }), false, 'black');
+  assert.equal(w.isScene({ colours: 3, dominant: 0.98, fineDominant: 0.98, meanLum: 128 }, { sparse: true }), false, 'one colour');
+  assert.equal(w.isScene({ colours: 182, dominant: 0.4, fineDominant: 0.3, meanLum: 120 }, { sparse: true }), false, 'a fog fill');
+  assert.equal(w.isScene({ colours: 120, dominant: 0.2, fineDominant: 0.1, meanLum: 120 }, { sparse: true }), false, 'under the sparse floor');
+});
+
+test('OT3-1295 (AA3): "back on" on a water view is judged by hard steps within 5%, not by the picture', wb, async () => {
+  const m = await lib();
+  assert.equal(m.backSame({ steps: 1460 }, { steps: 1460 }).same, true, 'seyda-coast: 14.6 and 14.6 per kpx');
+  assert.equal(m.backSame({ steps: 1000 }, { steps: 1040 }).same, true);
+  const off = m.backSame({ steps: 1000 }, { steps: 1500 });
+  assert.equal(off.same, false, 'a toggle that did not undo itself: the off frame has 30-50% more steps');
+  srcMatch(off.reason, /hard steps 1000 on, 1500 back on/);
+  assert.equal(m.backSame(null, { steps: 1 }).same, false);
+});
+
 test('s1068 boot line: what the engine\'s last chain load said', wb, async () => {
   const m = await lib();
   assert.equal(m.bootState(['x', '[pp] edge antialiasing on (3 techniques)']), 'on');
@@ -427,6 +456,7 @@ test('s1068 scenario: toggles the pass live through pp:, checks the HUD with Tog
   srcMatch(s, /runLine\(ctx, c, 'fargoth', 'ToggleMenus'\)/);
   srcMatch(s, /edgeChange\(b\.img, a\.img, \{ back \}\)/, 'OT3-1283: still pixels only');
   srcMatch(s, /hudCheck\(\{ hudOn, hudOff, bareOn, bareOff, hudOff2, bareOff2 \}\)/, 'OT3-1289');
+  srcMatch(s, /v\.sparse \? backSame/, 'OT3-1295');
   srcMatch(s, /&postaa=0/);
   srcMatch(s, /POST_NO_MODULE_RE/);
   srcMatch(read('wasm-build', 'mp-scenarios', 'JOURNEY.md'), /^\| s1068 \| s1068-edge-aa\.mjs \|/m);

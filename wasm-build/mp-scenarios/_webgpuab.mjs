@@ -153,7 +153,7 @@ export function openPass(ctx, { dir, title, intro = '', ticket, sampleS = 5, max
      * surface) judge it by isScene's dim rule (one colour at 5 bits, not 4; a darker mean): a
      * black, white or one-colour frame still fails it. Returns { shot, img } (img: the decoded PNG).
      */
-    async shot(c, name, { night = false, dim = false, what = '', settle: doSettle = true, sample = sampleS } = {}) {
+    async shot(c, name, { night = false, dim = false, sparse = false, what = '', settle: doSettle = true, sample = sampleS } = {}) {
       if (!pins.has(c.name)) await pass.pinViewDist(c);
       let settled = null;
       if (doSettle) {
@@ -175,8 +175,8 @@ export function openPass(ctx, { dir, title, intro = '', ticket, sampleS = 5, max
         scene: stats, frame: { p50: frame.p50, p95: frame.p95, p99: frame.p99, frames: frame.frames }, engineMs: s.engineMs || null, settled,
         viewDist: vd.vd, viewDistWhy: vd.why, sky, notes: [] };
       const dimRule = night || dim;
-      shot.judged = dimRule ? 'dim' : 'day';
-      if (!isScene(stats, { night: dimRule })) failures.push(`${name}: not a rendered scene (${stats.colours} colours, ${Math.round(stats.dominant * 100)}% one colour at 4 bits, `
+      shot.judged = dimRule ? 'dim' : sparse ? 'sparse' : 'day';
+      if (!isScene(stats, { night: dimRule, sparse })) failures.push(`${name}: not a rendered scene (${stats.colours} colours, ${Math.round(stats.dominant * 100)}% one colour at 4 bits, `
         + `${Math.round((stats.fineDominant ?? stats.dominant) * 100)}% at 5 bits, lum ${stats.meanLum}; judged ${shot.judged})`);
       let extra = '';
       if (mode) {

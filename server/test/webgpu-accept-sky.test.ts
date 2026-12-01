@@ -230,7 +230,7 @@ test('OT3-249: s1000 wires the plan: the WebGPU-bake skip, ?shaderlog=1, the key
 test('OT3-249..251: the shared browser half judges every shot and each client the way s992 does', opts, async () => {
   const t = read(join(SC, '_webgpuab.mjs'));
   srcMatch(t, /const dimRule = night \|\| dim;/);
-  srcMatch(t, /if \(!isScene\(stats, \{ night: dimRule \}\)\) failures\.push/);
+  srcMatch(t, /if \(!isScene\(stats, \{ night: dimRule(?:, sparse)? \}\)\) failures\.push/);
   srcMatch(t, /dropVerdict\(\{ ticks, presented: s\.presented, state: s\.state \}, maxDrop\)/);
   srcMatch(t, /gpuFaults\(gpuLines\(c\)\)/);
   srcMatch(t, /rendererVerdict\(mode, d, \{ vendor: requiredVendor\(\) \}\)/);
