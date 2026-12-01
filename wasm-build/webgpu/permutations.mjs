@@ -204,8 +204,11 @@ export function terrainDefines({ normalMap = false, blendMap = false, specularMa
 
 // realism: OT3-1306/1315/1147's webWaterRealism ([Water] web caustics / web water colour 2 / web shore
 // foam: on for mid and high once the tier defaults are on, off on low, whose shader stays as it was).
-const WATER = (refraction, realism = false) => ({ // water.cpp:710-742, [Water] refraction = true, rain ripple detail = 2
-  waterRefraction: refraction ? '1' : '0', rainRippleDetail: '2', rippleMapWorldScale: f(2.5), rippleMapSize: '1024.0',
+// OT3-1174: the ripple map's layout per [Water] ripple map size (ripplestep.hpp layoutFor): 1024 at
+// 2.5 units a texel on mid and high, 512 at 5 on low (play/index.html TIER).
+export const RIPPLE_LAYOUTS = { 1024: { size: '1024.0', scale: f(2.5) }, 512: { size: '512.0', scale: f(5) } };
+const WATER = (refraction, realism = false, ripple = RIPPLE_LAYOUTS[1024]) => ({ // water.cpp:710-742, [Water] refraction = true, rain ripple detail = 2
+  waterRefraction: refraction ? '1' : '0', rainRippleDetail: '2', rippleMapWorldScale: ripple.scale, rippleMapSize: ripple.size,
   sunlightScattering: '1', wobblyShores: '1', webWaterRealism: realism ? '1' : '0', reflectionBlurEnabled: '1', reflectionBlur: '0.006', ...STEREO,
 });
 
@@ -280,6 +283,8 @@ export function permutations() {
   program('water', WATER(false), 'water no refraction');
   program('water', WATER(true, true), 'water refraction realistic (OT3-1306)');
   program('water', WATER(false, true), 'water no refraction realistic (OT3-1306)');
+  program('water', WATER(true, false, RIPPLE_LAYOUTS[512]), 'water refraction, 512 ripple map (low)'); // OT3-1174
+  program('water', WATER(false, false, RIPPLE_LAYOUTS[512]), 'water no refraction, 512 ripple map (low)');
   // shadow casting (mwshadowtechnique.cpp:937-947): one vertex shader, a fragment per alpha func
   const casting = [];
   for (let a = GL.NEVER; a <= GL.ALWAYS; ++a) {
@@ -299,9 +304,11 @@ export function permutations() {
   const lum = { hdrExposureTime: f(0.9) }; // luminancecalculator.cpp:14, auto exposure speed = 0.9
   fsFrag('luminance/luminance.frag', lum, 'luminance');
   fsFrag('luminance/resolve.frag', lum, 'luminance resolve');
-  const ripple = { rippleMapSize: '1024.0' }; // ripples.cpp:123 (the WebGL2 fragment path)
-  fsFrag('ripples_blobber.frag', ripple, 'ripples blobber');
-  fsFrag('ripples_simulate.frag', ripple, 'ripples simulate');
+  for (const [n, l] of Object.entries(RIPPLE_LAYOUTS)) { // ripples.cpp setupFragmentPipeline (the WebGL2 fragment path); OT3-1174: 512 on low
+    const ripple = { rippleMapSize: l.size };
+    fsFrag('ripples_blobber.frag', ripple, n === '1024' ? 'ripples blobber' : `ripples blobber ${n}`);
+    fsFrag('ripples_simulate.frag', ripple, n === '1024' ? 'ripples simulate' : `ripples simulate ${n}`);
+  }
   out.push(['fullscreen_tri.vert', {}, 'fullscreen triangle', fullscreen]);
   // what browser captures added (wgsl/captured-keys.txt): the define maps above cannot predict
   // every material a mesh produces (a normal map on UV set 1, a particle system without the soft

@@ -3477,9 +3477,9 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
          // The working set settles at 259 chunks, so high:384 is headroom, not a guess. A streamfs
          // miss blocks the main thread, so this buys frame time, not just bandwidth.
          var TIER = {
-           low:  { vd: '8192',  minSize: '0.02',  shadowRes: '2048', shadowMaps: '1', shadowDist: '512',  shadowFade: '0.6',  rtt: '512',  actors: '3072', lru: 48, objShadow: false, genNormals: 0, genBudget: 16, genFrameMs: 25, pbr: 0, pbrAmbient: 0, pbrWet: 0, pbrGlass: 0, volfog: false, godrays: false, caustics: false, waterColour: 1, foam: false },
-           mid:  { vd: '12288', minSize: '0.01',  shadowRes: '2048', shadowMaps: '2', shadowDist: '3072', shadowFade: '0.45', rtt: '1024', actors: '7168', lru: 96, objShadow: true, genNormals: 1, genBudget: 48, genFrameMs: 20, pbr: 1, pbrAmbient: 0, pbrWet: 1, pbrGlass: 1, volfog: true, godrays: false, caustics: true, waterColour: 2, foam: true },
-           high: { vd: '16384', minSize: '0.005', shadowRes: '4096', shadowMaps: '2', shadowDist: '4096', shadowFade: '0.45', rtt: '1024', actors: '7168', lru: 192, objShadow: true, genNormals: 2, genBudget: 96, genFrameMs: 18, pbr: 1, pbrAmbient: 1, pbrWet: 1, pbrGlass: 1, volfog: true, godrays: true, caustics: true, waterColour: 2, foam: true }
+           low:  { vd: '8192',  minSize: '0.02',  shadowRes: '2048', shadowMaps: '1', shadowDist: '512',  shadowFade: '0.6',  rtt: '512',  actors: '3072', lru: 48, objShadow: false, genNormals: 0, genBudget: 16, genFrameMs: 25, pbr: 0, pbrAmbient: 0, pbrWet: 0, pbrGlass: 0, volfog: false, godrays: false, caustics: false, waterColour: 1, foam: false, rippleMap: '512' },
+           mid:  { vd: '12288', minSize: '0.01',  shadowRes: '2048', shadowMaps: '2', shadowDist: '3072', shadowFade: '0.45', rtt: '1024', actors: '7168', lru: 96, objShadow: true, genNormals: 1, genBudget: 48, genFrameMs: 20, pbr: 1, pbrAmbient: 0, pbrWet: 1, pbrGlass: 1, volfog: true, godrays: false, caustics: true, waterColour: 2, foam: true, rippleMap: '1024' },
+           high: { vd: '16384', minSize: '0.005', shadowRes: '4096', shadowMaps: '2', shadowDist: '4096', shadowFade: '0.45', rtt: '1024', actors: '7168', lru: 192, objShadow: true, genNormals: 2, genBudget: 96, genFrameMs: 18, pbr: 1, pbrAmbient: 1, pbrWet: 1, pbrGlass: 1, volfog: true, godrays: true, caustics: true, waterColour: 2, foam: true, rippleMap: '1024' }
          }[__tier];
          // OT3-1157: generated normal (and gloss) maps. OFF BY DEFAULT until the maintainer's look call
          // on the s990 stills: TIER.genNormals is the level each tier gets once it is switched on
@@ -3631,6 +3631,12 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
            'web caustics = ' + (/[?&]caustics=([01])(?:&|$)/.test(location.search) ? (RegExp.$1 === '1' ? 'true' : 'false') : (REALWATER_TIER_DEFAULTS && TIER.caustics ? 'true' : 'false')) + '\n' +
            'web water colour = ' + (/[?&]uwcolor=([01])(?:&|$)/.test(location.search) ? (RegExp.$1 === '1' ? '2' : '0') : String(REALWATER_TIER_DEFAULTS ? TIER.waterColour : Math.min(TIER.waterColour, 1))) + '\n' +
            'web shore foam = ' + (/[?&]foam=([01])(?:&|$)/.test(location.search) ? (RegExp.$1 === '1' ? 'true' : 'false') : (REALWATER_TIER_DEFAULTS && TIER.foam ? 'true' : 'false')) + '\n' +
+           // OT3-1174: the wake ripple map, 512 texels (5 units a texel, 30 Hz) on low, 1024 (2.5, 60 Hz)
+           // on mid and high: the same area and wave speed, an eighth of the work on low. ?ripplemap=512|1024
+           // overrides (QA). The map sleeps after 4 s without a wake (engine default); ?ripplesleep=0
+           // runs it every exterior frame as before (the A/B's base), ?ripplesleep=1 writes the default.
+           'ripple map size = ' + ((/[?&]ripplemap=(512|1024)(?:&|$)/.exec(location.search)||[])[1] || TIER.rippleMap) + '\n' +
+           (/[?&]ripplesleep=([01])(?:&|$)/.test(location.search) ? 'web ripple sleep = ' + (RegExp.$1 === '1' ? 'true' : 'false') + '\n' : '') +
            'small feature culling pixel size = 30.0\n' +
            '[Fog]\n' +
            // Radial fog: intensity by TRUE eye distance instead of per-vertex planar depth.

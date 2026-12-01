@@ -61,7 +61,8 @@
   },
   {
    "key": "compatibility/ripples_blobber.frag|rippleMapSize=1024.0",
-   "hash": "d3b791b881fac10e"
+   "hash": "0ff2da12f3cd4589",
+   "recomputed": "OT3-1174: rippleReset in ripples_blobber.frag (the sleep's clear) (was d3b791b881fac10e); hash from permutations.mjs"
   },
   {
    "key": "compatibility/ripples_simulate.frag|rippleMapSize=1024.0",

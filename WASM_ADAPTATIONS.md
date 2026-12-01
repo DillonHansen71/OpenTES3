@@ -184,6 +184,15 @@ sphere-mapped like the env map and added after lighting in `objects.frag`. `[Sha
 emissive` (page `?glowlit=1`) restores the old slot. WebGPU: `permutations.mjs` carries the glow
 materials.
 
+### The wake ripple map: sleep, and 512 on low (OT3-1174)
+The ripple map (`mwrender/ripples.cpp`) ran its two full-map passes on every exterior frame, water in
+view or not. After 4 s without a wake (`ripplestep.hpp`, new: the field is below 1% by then) both
+passes stop; the next wake clears the map (`rippleReset` in `ripples_blobber.frag`; the compute
+paths read off the map, which loads 0) and starts them again. `[Water] ripple map size` sizes the
+map: 512 texels at 5 units a texel stepped at 30 Hz on the page's low tier (the same 2,560-unit area
+and wave speed as 1024 at 2.5 and 60 Hz, an eighth of the work), read by the water shader's defines
+and the WebGPU dispatch. `[Water] web ripple sleep` (page `?ripplesleep=0`) and `?ripplemap=` for an A/B.
+
 ### Distant land fog clipped to the view distance
 The page writes one `[Fog] distant land fog start/end` reference for every quality tier
 (18432/24576 since OT3-958, against upstream's 40960 end), and each weather scales it (Foggy, Ashstorm, Blizzard, ...), so a weather's
@@ -535,6 +544,9 @@ needs a surface vanilla Lua does not expose; no upstream file is patched for the
 - `openmw/apps/openmw/mwrender/renderingmanager.hpp` — OT3-1105: `setNight` defined in the .cpp (it tells the shadow counters)
 - `openmw/apps/openmw/mwrender/webscene.hpp` — OT3-1110: new, the scene target's format, the dither under it and the shoulder's white point
 - `openmw/apps/openmw/mwrender/ripples.cpp`
+- `openmw/apps/openmw/mwrender/ripples.cpp` — OT3-1174: the map's layout from `[Water] ripple map size`, the sleep and the waking clear
+- `openmw/apps/openmw/mwrender/ripples.hpp` — OT3-1174: `getRTTSize`, `getWorldScaleFactor`, the sleep state
+- `openmw/apps/openmw/mwrender/ripplestep.hpp` — OT3-1174: new, the map's layouts and sleep rule (host-tested)
 - `openmw/apps/openmw/mwrender/screenshotmanager.cpp`
 - `openmw/apps/openmw/mwrender/sky.cpp`
 - `openmw/apps/openmw/mwrender/skyutil.cpp` — OT3-925: behind `[Video] web sun glare` (on by default since 2026-11-30; WebGL2's own query calls, not OSG's EXT-mapped pointers), the sun's occlusion queries run as boolean `ANY_SAMPLES_PASSED` queries on a 4x4 grid of the sun quad (`sunquerygrid.hpp`, new), so WebGL2 can draw the sun flash and glare
@@ -612,6 +624,7 @@ needs a surface vanilla Lua does not expose; no upstream file is patched for the
 - `openmw/components/settings/categories/camera.hpp` — OT3-1185: `[Camera] web viewmodel depth`
 - `openmw/components/settings/categories/postprocessing.hpp` — OT3-1110: `[Post Processing] web float scene`, `web white point`, `web filmic`, `web eye adaptation`, `web adaptation brighten`, `web adaptation darken`
 - `openmw/components/settings/categories/shaders.hpp` — OT3-1170: `[Shaders] enchant glow emissive`
+- `openmw/components/settings/categories/water.hpp` — OT3-1174: `[Water] ripple map size`, `web ripple sleep`
 - `openmw/components/sceneutil/util.cpp` — OT3-1170: the enchantment glow's own slot (`glowMap`/`glowMapColor`, `enchantGlowNames`)
 - `openmw/components/sceneutil/util.hpp` — OT3-1170: `GlowUpdater::mColorUniform`, `enchantGlowNames`
 - `openmw/extern/osg-ffmpeg-videoplayer/audiodecoder.cpp`

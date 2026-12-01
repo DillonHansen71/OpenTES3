@@ -13,6 +13,7 @@
 #include <components/sceneutil/color.hpp>
 #include <components/sceneutil/depth.hpp>
 #include <components/sceneutil/glextensions.hpp>
+#include <components/settings/values.hpp>
 #include <components/shader/shadermanager.hpp>
 
 #include "../mwworld/ptr.hpp"
@@ -26,6 +27,8 @@ namespace MWRender
     RipplesSurface::RipplesSurface(Resource::ResourceSystem* resourceSystem)
         : osg::Geometry()
         , mResourceSystem(resourceSystem)
+        , mLayout(RippleStep::layoutFor(Settings::water().mRippleMapSize))
+        , mSleepEnabled(Settings::water().mWebRippleSleep)
     {
         setUseDisplayList(false);
         setUseVertexBufferObjects(true);
@@ -61,7 +64,8 @@ namespace MWRender
             stateset->addUniform(new osg::Uniform("offset", osg::Vec2f()));
             stateset->addUniform(new osg::Uniform("positionCount", 0));
             stateset->addUniform(new osg::Uniform(osg::Uniform::Type::FLOAT_VEC3, "positions", 100));
-            stateset->setAttributeAndModes(new osg::Viewport(0, 0, RipplesSurface::sRTTSize, RipplesSurface::sRTTSize));
+            stateset->addUniform(new osg::Uniform("rippleReset", 0)); // OT3-1174
+            stateset->setAttributeAndModes(new osg::Viewport(0, 0, static_cast<int>(mLayout.mSize), static_cast<int>(mLayout.mSize)));
             mState[i].mStateset = stateset;
         }
 
@@ -88,7 +92,7 @@ namespace MWRender
             texture->setWrap(osg::Texture::WRAP_T, osg::Texture::CLAMP_TO_BORDER);
             texture->setBorderColor(osg::Vec4(0, 0, 0, 0));
 #endif
-            texture->setTextureSize(sRTTSize, sRTTSize);
+            texture->setTextureSize(static_cast<int>(mLayout.mSize), static_cast<int>(mLayout.mSize));
 
             mTextures[i] = texture;
 
@@ -120,7 +124,7 @@ namespace MWRender
     {
         auto& shaderManager = mResourceSystem->getSceneManager()->getShaderManager();
 
-        Shader::ShaderManager::DefineMap defineMap = { { "rippleMapSize", std::to_string(sRTTSize) + ".0" } };
+        Shader::ShaderManager::DefineMap defineMap = { { "rippleMapSize", std::to_string(mLayout.mSize) + ".0" } };
 
         osg::ref_ptr<osg::Shader> vertex = shaderManager.getShader("fullscreen_tri.vert", {}, osg::Shader::VERTEX);
         osg::ref_ptr<osg::Shader> blobber
@@ -158,16 +162,32 @@ namespace MWRender
     void RipplesSurface::updateState(const osg::FrameStamp& frameStamp, State& state)
     {
         state.mPaused = mPaused;
+        state.mReset = false;
 
         if (mPaused)
             return;
 
-        constexpr double updateFrequency = 60.0;
-        constexpr double updatePeriod = 1.0 / updateFrequency;
+        const double updateFrequency = mLayout.mFrequency; // OT3-1174: 30 Hz with the 512 map
+        const double updatePeriod = 1.0 / updateFrequency;
+        const float worldScale = mLayout.mWorldScale;
+        const float size = static_cast<float>(mLayout.mSize);
 
         const double simulationTime = frameStamp.getSimulationTime();
         const double frameDuration = simulationTime - mLastSimulationTime;
         mLastSimulationTime = simulationTime;
+
+        // OT3-1174 (WR1): every exterior has water, so the two full-map passes ran on every
+        // exterior frame, away from any water too. With no stamp for kSleepAfter seconds the
+        // field has decayed below 1%: skip both passes until the next stamp.
+        if (mPositionCount > 0)
+            mLastStampTime = simulationTime;
+        if (mSleepEnabled && RippleStep::asleep(simulationTime, mLastStampTime))
+        {
+            mAsleep = true;
+            mRemainingWaveTime = 0;
+            state.mPaused = true;
+            return;
+        }
 
         mRemainingWaveTime += frameDuration;
         const double ticks = std::floor(mRemainingWaveTime * updateFrequency);
@@ -182,10 +202,23 @@ namespace MWRender
         const MWWorld::Ptr player = MWMechanics::getPlayer();
         const ESM::Position& playerPos = player.getRefData().getPosition();
 
-        mCurrentPlayerPos = osg::Vec2f(
-            std::floor(playerPos.pos[0] / sWorldScaleFactor), std::floor(playerPos.pos[1] / sWorldScaleFactor));
-        const osg::Vec2f offset = mCurrentPlayerPos - mLastPlayerPos;
+        mCurrentPlayerPos
+            = osg::Vec2f(std::floor(playerPos.pos[0] / worldScale), std::floor(playerPos.pos[1] / worldScale));
+        osg::Vec2f offset = mCurrentPlayerPos - mLastPlayerPos;
         mLastPlayerPos = mCurrentPlayerPos;
+
+        if (mAsleep)
+        {
+            // Waking: the field is a sleep old and shifted by everything the player travelled
+            // since. The blobber writes zeros (rippleReset on WebGL2; its reads off the map on the
+            // compute paths, which load 0 there) and stamps nothing, the simulation copies them:
+            // both textures clear. The stamps come again next frame (an emitter emits every frame).
+            mAsleep = false;
+            state.mReset = true;
+            offset = osg::Vec2f(4.f * size, 4.f * size);
+            mPositionCount = 0;
+        }
+        state.mStateset->getUniform("rippleReset")->set(state.mReset ? 1 : 0);
 
         state.mStateset->getUniform("positionCount")->set(static_cast<int>(mPositionCount));
         state.mStateset->getUniform("offset")->set(offset);
@@ -195,9 +228,9 @@ namespace MWRender
         for (std::size_t i = 0; i < mPositionCount; ++i)
         {
             osg::Vec3f pos = mPositions[i]
-                - osg::Vec3f(mCurrentPlayerPos.x() * sWorldScaleFactor, mCurrentPlayerPos.y() * sWorldScaleFactor, 0.0)
-                + osg::Vec3f(sRTTSize * sWorldScaleFactor / 2, sRTTSize * sWorldScaleFactor / 2, 0.0);
-            pos /= sWorldScaleFactor;
+                - osg::Vec3f(mCurrentPlayerPos.x() * worldScale, mCurrentPlayerPos.y() * worldScale, 0.0)
+                + osg::Vec3f(size * worldScale / 2, size * worldScale / 2, 0.0);
+            pos /= worldScale;
             positions->setElement(static_cast<unsigned>(i), pos);
         }
         positions->dirty();
@@ -259,7 +292,7 @@ namespace MWRender
             bindImage(mTextures[1], 0, GL_WRITE_ONLY_ARB);
             bindImage(mTextures[0], 1, GL_READ_ONLY_ARB);
 
-            ext.glDispatchCompute(sRTTSize / 16, sRTTSize / 16, 1);
+            ext.glDispatchCompute(static_cast<GLuint>(mLayout.mSize / 16), static_cast<GLuint>(mLayout.mSize / 16), 1);
             ext.glMemoryBarrier(GL_ALL_BARRIER_BITS);
         }
         else
@@ -282,7 +315,7 @@ namespace MWRender
             bindImage(mTextures[0], 0, GL_WRITE_ONLY_ARB);
             bindImage(mTextures[1], 1, GL_READ_ONLY_ARB);
 
-            ext.glDispatchCompute(sRTTSize / 16, sRTTSize / 16, 1);
+            ext.glDispatchCompute(static_cast<GLuint>(mLayout.mSize / 16), static_cast<GLuint>(mLayout.mSize / 16), 1);
             ext.glMemoryBarrier(GL_ALL_BARRIER_BITS);
         }
         else
@@ -335,7 +368,7 @@ namespace MWRender
         setReferenceFrame(osg::Camera::ABSOLUTE_RF);
         setNodeMask(Mask_RenderToTexture);
         setClearMask(GL_NONE);
-        setViewport(0, 0, RipplesSurface::sRTTSize, RipplesSurface::sRTTSize);
+        setViewport(0, 0, static_cast<int>(mRipples->getRTTSize()), static_cast<int>(mRipples->getRTTSize()));
         addChild(mRipples);
         setCullingActive(false);
         setImplicitBufferAttachmentMask(0, 0);

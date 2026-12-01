@@ -779,8 +779,12 @@ namespace MWRender
         defineMap["waterRefraction"] = std::string(mRefraction ? "1" : "0");
         const int rippleDetail = Settings::water().mRainRippleDetail;
         defineMap["rainRippleDetail"] = std::to_string(rippleDetail);
-        defineMap["rippleMapWorldScale"] = std::to_string(RipplesSurface::sWorldScaleFactor);
-        defineMap["rippleMapSize"] = std::to_string(RipplesSurface::sRTTSize) + ".0";
+        // OT3-1174: the ripple map's own layout ([Water] ripple map size: 512 at 5 units a texel on low).
+        const RippleStep::Layout rippleLayout = mRipples
+            ? RippleStep::Layout{ mRipples->mRipples->getRTTSize(), mRipples->mRipples->getWorldScaleFactor(), 0.0 }
+            : RippleStep::layoutFor(static_cast<int>(RipplesSurface::sRTTSize));
+        defineMap["rippleMapWorldScale"] = std::to_string(rippleLayout.mWorldScale);
+        defineMap["rippleMapSize"] = std::to_string(rippleLayout.mSize) + ".0";
         defineMap["sunlightScattering"] = Settings::water().mSunlightScattering ? "1" : "0";
         defineMap["wobblyShores"] = Settings::water().mWobblyShores ? "1" : "0";
         // OT3-1306 / OT3-1315 / OT3-1147: the realistic water's shader half compiles only when one of its

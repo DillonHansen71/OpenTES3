@@ -1,3 +1,5 @@
+// Modified by Virtastic (https://virtastic.app) for OpenTES3, 2025-2026.
+// See WASM_ADAPTATIONS.md at the repository root for details of the changes.
 #ifndef OPENMW_COMPONENTS_SETTINGS_CATEGORIES_WATER_H
 #define OPENMW_COMPONENTS_SETTINGS_CATEGORIES_WATER_H
 
@@ -32,6 +34,10 @@ namespace Settings
         SettingValue<bool> mWebCaustics{ mIndex, "Water", "web caustics" };
         SettingValue<int> mWebWaterColour{ mIndex, "Water", "web water colour", makeClampSanitizerInt(0, 2) };
         SettingValue<bool> mWebShoreFoam{ mIndex, "Water", "web shore foam" };
+        // OT3-1174 (WR1): the ripple map's size (512 on the page's low tier, at 5 units a texel and
+        // 30 Hz; 1024 else) and its sleep after 4 s without a stamp (false: the old every-frame passes).
+        SettingValue<int> mRippleMapSize{ mIndex, "Water", "ripple map size", makeEnumSanitizerInt({ 512, 1024 }) };
+        SettingValue<bool> mWebRippleSleep{ mIndex, "Water", "web ripple sleep" };
     };
 }
 

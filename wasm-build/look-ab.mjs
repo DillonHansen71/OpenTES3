@@ -587,6 +587,19 @@ export const TICKETS = [
       { name: 'high-glowlit0', tier: 'high', params: { glowlit: 0 } },
     ],
   },
+  {
+    // OT3-1174 (WR1): the wake ripple map sleeps 4 s after the last wake and is 512 texels on low.
+    // Before = ?ripplemap=1024&ripplesleep=0 (the old map, both passes every exterior frame), after =
+    // ?ripplemap=512&ripplesleep=1 (the low tier's default, written explicitly: boots of their own).
+    // The pictures should agree (nobody wades at these views); the call is the frame time s990
+    // records per shot: on the shore and in Balmora, away from the water.
+    id: 'OT3-1174', what: 'the ripple map sleeping without wakes, 512 on low (before ?ripplemap=1024&ripplesleep=0 / after ?ripplemap=512&ripplesleep=1)',
+    weather: 'clear', views: ['shore', 'balmora-street'],
+    variants: [
+      { name: 'low-ripple-always', tier: 'low', params: { ripplemap: 1024, ripplesleep: 0 } },
+      { name: 'low-ripple-sleep512', tier: 'low', params: { ripplemap: 512, ripplesleep: 1 } },
+    ],
+  },
 ];
 
 /** The checks a variant may ask s990 to fail on (TICKETS `asserts`). */
@@ -650,6 +663,9 @@ export const SETTING_OF = {
   foam: ['Water', 'web shore foam', (v) => (Number(v) === 1 ? 'true' : 'false')],
   // OT3-1170: ?glowlit=1 puts the enchantment glow back in the lit env-map slot (the old look), 0 writes the default.
   glowlit: ['Shaders', 'enchant glow emissive', (v) => (Number(v) === 1 ? 'false' : 'true')],
+  // OT3-1174: the ripple map's size (512 | 1024) and its sleep (?ripplesleep=0 = the old every-frame passes).
+  ripplemap: ['Water', 'ripple map size', (v) => String(v)],
+  ripplesleep: ['Water', 'web ripple sleep', (v) => (Number(v) === 1 ? 'true' : 'false')],
 };
 
 /** Page switches that write no engine setting, with the values a plan may give them:

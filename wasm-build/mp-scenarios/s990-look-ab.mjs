@@ -111,8 +111,12 @@
 //                            the default written explicitly); views fp-glow-fireblade (Fireblade:
 //                            the NIF's shine plus the fire glow) and fp-glow-flamesword, first
 //                            person on the Balmora street, the blade drawn (`hold`)
+//   OT3-1174 ripple map      low: ?ripplemap=1024&ripplesleep=0 (before: the old map, both passes
+//                            every exterior frame) against ?ripplemap=512&ripplesleep=1 (after:
+//                            low's default written explicitly); views shore and balmora-street.
+//                            The pictures should agree; the call is the frame time per shot
 // Variants that boot alike share one boot (high with no switch is the baseline of five tickets),
-// so the default selection is 70 boots, one after the other, one client at a time.
+// so the default selection is 72 boots, one after the other, one client at a time.
 //
 // Per boot: the tier and switches on the URL; the settings the page wrote (/settings.cfg) are read
 // back and each switch's engine key checked (a switch that did not reach the engine fails the run:

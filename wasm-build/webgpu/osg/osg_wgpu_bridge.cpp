@@ -3318,7 +3318,9 @@ namespace
         if (!t0 || !t1)
             return;
         logOnce("ripples", "[gpu] ripples: compute");
-        const std::uint32_t n = static_cast<std::uint32_t>(MWRender::RipplesSurface::sRTTSize);
+        // OT3-1174: the instance's map ([Water] ripple map size: 512 on low); the WGSL reads its
+        // size from the textures (textureDimensions).
+        const std::uint32_t n = static_cast<std::uint32_t>(surface.getRTTSize());
         auto run = [&](const char* templ, const TextureSource* out, const TextureSource* in) {
             ComputeSource c;
             c.shader.templateName = templ;
