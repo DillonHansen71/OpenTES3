@@ -302,6 +302,39 @@ test('s1068 frames: the aliased roof line has more hard steps than the smoothed 
   assert.throws(() => m.edgeChange(jagged(10, 10), jagged(12, 10)), /size/);
 });
 
+test('OT3-1283 (AA1): the flat-change line is a named constant, the note\'s 0.04', wb, async () => {
+  const m = await lib();
+  assert.equal(m.FLAT_CHANGE_MAX, 0.04);
+  assert.equal(m.EDGE.maxFlat, m.FLAT_CHANGE_MAX);
+  assert.equal(m.STILL_MAX, 3);
+});
+
+test('OT3-1283 (AA1): the flat test counts still pixels only; a moving block does not count', wb, async () => {
+  const m = await lib();
+  const W = 160, H = 90;
+  const inBlock = (x: number, y: number) => x >= 20 && x < 60 && y >= 50 && y < 80; // flat sea: a moving block
+  // A static aliased edge (the roof line) and a flat grey field that the pass leaves alone.
+  const field = (x: number, y: number) => (y > 30 + Math.floor(x * SLOPE) ? 100 : 160);
+  const off = img(W, H, (x, y) => (inBlock(x, y) ? 100 : field(x, y)));
+  const on = img(W, H, (x, y) => (inBlock(x, y) ? 140 : field(x, y))); // the block moved (and so differs from off)
+  const back = img(W, H, (x, y) => (inBlock(x, y) ? 60 : field(x, y))); // and moved again
+  const all = m.edgeChange(off, on);
+  assert.ok(all.flatShare > 0.05, `motion counted: ${all.flatShare}`);
+  const still = m.edgeChange(off, on, { back });
+  assert.equal(still.stillOnly, true);
+  assert.equal(still.flatShare, 0, 'the moving block is not texture softening');
+  assert.ok(still.movedFlatPx >= 40 * 30 - 200, `moved ${still.movedFlatPx}`);
+  assert.equal(m.viewVerdict({ off: m.hardSteps(off), on: m.hardSteps(on), change: still }).gate.some((g: string) => /flat/.test(g)), false);
+  // A real, still change of the flat pixels (every pixel 10 levels) still counts.
+  const soft = img(W, H, (x, y) => field(x, y) + (inBlock(x, y) ? 0 : 10));
+  const real = m.edgeChange(off, soft, { back: soft });
+  assert.ok(real.flatShare > 0.5, `still change counted: ${real.flatShare}`);
+  // 3.7% of still flat pixels (the worst release-5 view) passes the 4% line; 5% does not.
+  const share = (f: number) => m.viewVerdict({ off: { steps: 10 }, on: { steps: 5 }, change: { changedShare: 0.1, flatShare: f } }).gate.some((g: string) => /still flat pixels changed/.test(g));
+  assert.equal(share(0.037), false);
+  assert.equal(share(0.05), true);
+});
+
 test('s1068 HUD check: HUD pixels that change with the pass fail it; a pixel-exact HUD passes', wb, async () => {
   const m = await lib();
   const W = 120, H = 80;
@@ -360,6 +393,7 @@ test('s1068 scenario: toggles the pass live through pp:, checks the HUD with Tog
   srcMatch(s, /await toggle\(c, PP_OFF\)/);
   srcMatch(s, /await toggle\(c, PP_ON\)/);
   srcMatch(s, /runLine\(ctx, c, 'fargoth', 'ToggleMenus'\)/);
+  srcMatch(s, /edgeChange\(b\.img, a\.img, \{ back \}\)/, 'OT3-1283: still pixels only');
   srcMatch(s, /&postaa=0/);
   srcMatch(s, /POST_NO_MODULE_RE/);
   srcMatch(read('wasm-build', 'mp-scenarios', 'JOURNEY.md'), /^\| s1068 \| s1068-edge-aa\.mjs \|/m);

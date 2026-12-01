@@ -32,6 +32,8 @@
 //   THE HUD (first tier, first view): with the HUD shown, the pass on and off; then the HUD hidden
 //   (ToggleMenus) and the same two; the HUD's own pixels must not change with the pass
 //   (edge-aa.mjs hudCheck: the GUI is drawn after the chain, so text and bars stay sharp).
+//   OT3-1283: "texture softened" counts still flat pixels only (the back frame says which moved;
+//   FLAT_CHANGE_MAX 0.04, the note's recommendation, a look call).
 //   THE SWITCH (EDGEAA_SWITCH, default on): one more boot with ?postaa=0 must load the chain with
 //   "[pp] edge antialiasing off" (the setting the Options checkbox writes).
 // Out: harness-out/edge-aa/: <renderer>-<tier>-<view>-{on,off,zoom}.png, the HUD frames,
@@ -170,7 +172,7 @@ export default async function run(ctx) {
       if (!same.same) fail(`back on, the picture is not the first one: ${same.reason}`);
       row.on = hardSteps(a.img);
       row.off = hardSteps(b.img);
-      row.change = edgeChange(b.img, a.img);
+      row.change = edgeChange(b.img, a.img, { back }); // OT3-1283: still pixels only
       row.verdict = viewVerdict({ off: row.off, on: row.on, change: row.change });
       for (const m of row.verdict.reasons) fail(m);
       if (GATE) for (const m of row.verdict.gate) fail(`${m} (EDGEAA_GATE)`);
@@ -180,7 +182,7 @@ export default async function run(ctx) {
       row.zoomFile = `${R}-${tier}-${v.key}-zoom.png`;
       writeFileSync(join(OUT, row.zoomFile), encodePng(sideBySide(b.img, a.img, box, 4)));
       ctx.log(`  ${tier} ${v.key} [${R}]: hard steps off ${row.off.steps} on ${row.on.steps} (${row.verdict.drop === null ? '-' : `${Math.round(row.verdict.drop * 100)}% fewer`}); `
-        + `changed ${Math.round(row.change.changedShare * 1000) / 10}% (${Math.round(row.change.onEdges * 100)}% on edges), flat changed ${Math.round(row.change.flatShare * 1000) / 10}%; `
+        + `changed ${Math.round(row.change.changedShare * 1000) / 10}% (${Math.round(row.change.onEdges * 100)}% on edges), flat changed ${Math.round(row.change.flatShare * 1000) / 10}% of ${row.change.flatPx} still pixels (${row.change.movedFlatPx} moved); `
         + `p50 on ${row.cost.onP50} off ${row.cost.offP50} (${row.cost.dP50} ms), p95 delta ${row.cost.dP95} ms, GPU busy on ${row.cost.gpuBusyOn} off ${row.cost.gpuBusyOff} (~${row.cost.dGpuMs} ms); `
         + `zoom ${box.x},${box.y} -> ${row.zoomFile}${row.verdict.gate.length ? `; gate: ${row.verdict.gate.join('; ')}` : ''}`);
     } catch (e) {

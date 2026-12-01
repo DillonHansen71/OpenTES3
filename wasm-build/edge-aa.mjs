@@ -149,16 +149,28 @@ export function hardSteps(img, { step = HARD.step, share = HARD.share, box = {} 
 export const CHANGE = { changed: 6, edge: 24 };
 
 /**
+ * OT3-1283 (AA1): a flat pixel that differs by this much (any channel, 0..255) between the "on"
+ * frame and the "back" frame (the same pass, 10-20 s later) MOVED (water, NPCs, trees in wind), so
+ * it says nothing about what the pass did to texture. Release 5: the off and on frames are 10 s
+ * apart and 4-27% of the flat pixels moved in Seyda Neen.
+ */
+export const STILL_MAX = 3;
+
+/**
  * Where the pass changed the picture, off -> on: { changedShare (of all pixels), onEdges (share of
  * the changed pixels that lie on an edge of the off frame), flatShare (share of the flat pixels that
- * changed: texture detail softened), meanFlatDelta (their mean change), edgePx, flatPx }.
+ * changed: texture detail softened), meanFlatDelta (their mean change), edgePx, flatPx, movedFlatPx }.
+ * With `back` (the frame after toggling the pass on again) the flat figures count STILL pixels only:
+ * a flat pixel that differs between `on` and `back` by `still` or more moved, and is left out of
+ * flatPx and flatShare (OT3-1283). Without it every flat pixel counts, motion included.
  */
-export function edgeChange(off, on, { changed = CHANGE.changed, edge = CHANGE.edge, box = {} } = {}) {
+export function edgeChange(off, on, { changed = CHANGE.changed, edge = CHANGE.edge, box = {}, back = null, still = STILL_MAX } = {}) {
   if (off.width !== on.width || off.height !== on.height) throw new Error('the frames differ in size');
+  if (back && (back.width !== on.width || back.height !== on.height)) throw new Error('the frames differ in size');
   const L = lumaOf(off);
   const { x0, y0, x1, y1 } = boxPx(off, box);
-  const w = off.width, a = off.data, b = on.data;
-  let total = 0, ch = 0, chEdge = 0, flat = 0, chFlat = 0, flatDelta = 0, edgePx = 0;
+  const w = off.width, a = off.data, b = on.data, k = back?.data;
+  let total = 0, ch = 0, chEdge = 0, flat = 0, chFlat = 0, flatDelta = 0, edgePx = 0, moved = 0;
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
       const i = y * w + x, o = i * 4;
@@ -166,7 +178,9 @@ export function edgeChange(off, on, { changed = CHANGE.changed, edge = CHANGE.ed
       const d = Math.max(Math.abs(a[o] - b[o]), Math.abs(a[o + 1] - b[o + 1]), Math.abs(a[o + 2] - b[o + 2]));
       const isEdge = g >= edge;
       total++;
-      if (isEdge) edgePx++; else flat++;
+      if (isEdge) edgePx++;
+      else if (k && Math.max(Math.abs(b[o] - k[o]), Math.abs(b[o + 1] - k[o + 1]), Math.abs(b[o + 2] - k[o + 2])) >= still) { moved++; continue; }
+      else flat++;
       if (d >= changed) {
         ch++;
         if (isEdge) chEdge++;
@@ -176,7 +190,7 @@ export function edgeChange(off, on, { changed = CHANGE.changed, edge = CHANGE.ed
   }
   const r4 = (x) => Math.round(x * 1e4) / 1e4;
   return { changedShare: total ? r4(ch / total) : 0, onEdges: ch ? r4(chEdge / ch) : 0, flatShare: flat ? r4(chFlat / flat) : 0,
-    meanFlatDelta: chFlat ? Math.round((flatDelta / chFlat) * 10) / 10 : 0, edgePx, flatPx: flat };
+    meanFlatDelta: chFlat ? Math.round((flatDelta / chFlat) * 10) / 10 : 0, edgePx, flatPx: flat, movedFlatPx: moved, stillOnly: !!back };
 }
 
 /**
@@ -257,14 +271,23 @@ export function sideBySide(off, on, box, scale = 4) {
  * `minDrop`, and no more than `maxFlat` of the flat pixels may change (texture detail kept).
  * Provisional: the first run on the Arc sets them.
  */
-export const EDGE = { minChanged: 0.001, minDrop: 0.15, maxFlat: 0.03 };
+/**
+ * OT3-1283 (AA1), a LOOK CALL: maxFlat is the share of STILL flat pixels (edgeChange with `back`)
+ * the pass may change before texture counts as softened. The note's recommendation
+ * (docs/graphics-overhaul/archive/aa-release-5-measured.md, AA1) is 0.04, up from 0.03: the pass
+ * touches 1.6-3.7% of the still flat pixels by about 10 levels of 255 (the sub-pixel term acting on
+ * Morrowind's 256 px texels, not a blur). The maintainer may change the line; AA6 tunes the shader.
+ */
+export const FLAT_CHANGE_MAX = 0.04;
+export const EDGE = { minChanged: 0.001, minDrop: 0.15, maxFlat: FLAT_CHANGE_MAX };
+
 export function viewVerdict({ off, on, change }, t = EDGE) {
   const reasons = [], gate = [];
   if (!change || !(change.changedShare >= t.minChanged)) reasons.push(`the pass did not change the frame (${change ? `${Math.round(change.changedShare * 10000) / 100}% of pixels` : 'no change map'}): toggle not applied, or no edge AA in this engine`);
   if (off && on && on.steps > off.steps) reasons.push(`more hard steps with the pass on (${on.steps}) than off (${off.steps})`);
   const drop = off && on && off.steps ? 1 - on.steps / off.steps : null;
   if (drop !== null && drop < t.minDrop) gate.push(`hard steps dropped ${Math.round(drop * 100)}% (want >= ${Math.round(t.minDrop * 100)}%)`);
-  if (change && change.flatShare > t.maxFlat) gate.push(`${Math.round(change.flatShare * 1000) / 10}% of the flat pixels changed (want <= ${Math.round(t.maxFlat * 1000) / 10}%): texture detail softened`);
+  if (change && change.flatShare > t.maxFlat) gate.push(`${Math.round(change.flatShare * 1000) / 10}% of the still flat pixels changed (want <= ${Math.round(t.maxFlat * 1000) / 10}%): texture detail softened`);
   return { ok: reasons.length === 0, reasons, gate, drop: drop === null ? null : Math.round(drop * 1000) / 1000 };
 }
 
