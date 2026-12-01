@@ -1205,6 +1205,16 @@ export class ContentTable {
     return race ? this.abilityAttributes(race.spells, pick.birthsign) : undefined;
   }
 
+  /** OT3-1414: the ids (lowercase) of the abilities creation itself grants this pick: the race's
+   *  spells and the birthsign's. undefined = race unknown. The relog scan treats every other ability
+   *  in a spellbook as learned. */
+  creationAbilityIds(pick: ChargenPick): string[] | undefined {
+    const race = this.doc.races?.[pick.race.toLowerCase()];
+    if (!race) return undefined;
+    const sign = pick.birthsign?.toLowerCase();
+    return [...(race.spells ?? []), ...(sign ? (this.doc.birthsigns?.[sign] ?? []) : [])].map((s) => s.toLowerCase());
+  }
+
   /** OT3-1090: what the race's and the birthsign's abilities add to base attributes. */
   abilityAttributes(raceSpells: string[] | undefined, birthsign: string | undefined): Record<string, number> {
     const out: Record<string, number> = {};
