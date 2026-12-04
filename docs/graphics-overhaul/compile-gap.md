@@ -122,3 +122,43 @@ link-order/archive issues, and optimiser-only failures (-O2 codegen).
 Risk: none for the browser or multiplayer (tooling only, no rebake, no assets, no licence issue: emscripten is
 MIT/UIUC). Priority **P1**: each missed error costs a bake slot (15-35 min) and, today, a hotfix delay.
 Ticket: OT3-1674 (Backlog, child of OT3-1065).
+
+## 2026-12-04 pass 220: exact flags in em-syn.sh, compile_commands draft
+
+**Where the bake's configure lives:** `configure-openmw.sh` at the repo root (tracked; the Dockerfile COPYs it
+and runs `OMW_TEST_HOOKS=$TEST_HOOKS bash configure-openmw.sh $CCL` before `ninja components openmw-lib`).
+The exact flags are its line 80 (`CMAKE_CXX_FLAGS`, `ARCH_FLAG=-m64` from line 21), confirmed verbatim by
+the `emcmake: cmake ...` line of `~/opentes3-work/logs/bake-engine.log`. CMake adds `-std=c++20`,
+Release `-O3 -DNDEBUG` and `__STDC_CONSTANT_MACROS` (openmw/CMakeLists.txt).
+
+**em-syn.sh updated** (`~/opentes3-work/bin/em-syn.sh`, previous version `em-syn.sh.bak`; `bash -n` clean,
+still unrun: no emsdk copy yet). Fixes against the bake: `-m64` (not a hand-picked target only), the missing
+`-include mygui_char_traits_fix.h`, `-DNDEBUG`, `__STDC_CONSTANT_MACROS`, the bake's force-include rule (deps
+copy wins, as configure-openmw.sh:58-59), and the bake's `-I` trio first. Dropped the guessed
+`_LIBCPP_ENABLE_CXX20_REMOVED_FEATURES`, `-fno-strict-*`, `-Wno-invalid-utf8/-register` (not in the bake).
+Per-target include dirs CMake adds are still approximated.
+
+**compile_commands.json mode:** em-syn uses `EM_SYN_CC=<json>`, else `<tree>/build-wasm64/compile_commands.json`,
+else `~/opentes3-work/compile_commands.json`. For a `.cpp` found there it takes that entry's argv (ccache,
+`-o`, `-c`, the source dropped; `/build/deps` -> main checkout `deps/`, `/build` -> the tree), strips the
+bake's `-DOMW_TEST_HOOKS` so both passes stay real, adds `-fsyntax-only`, and calls `em++`. Headers and files
+not in the json fall back to the hand flags. Output lines say `[cc]` or `[hand]`.
+
+**Draft, NOT applied** (configure-openmw.sh, the `emcmake cmake` call, and one Dockerfile line to keep it):
+
+```diff
+--- a/configure-openmw.sh
++++ b/configure-openmw.sh
+@@ emcmake cmake -S "$ROOT/openmw" -B "$ROOT/$BUILD_DIR" -G Ninja \
++  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+   -DMYGUI_STATIC=ON -DUSE_LUAJIT=OFF ...
+--- a/Dockerfile
++++ b/Dockerfile
+@@ after the ninja ... components openmw-lib step
++ && cp build-wasm64/compile_commands.json /build/compile_commands.json \
+```
+
+Configure-only flag: no object or wasm change, no cache bust beyond the configure layer it already reruns.
+To harvest from an image: `docker run --rm --entrypoint cat morrowind:test /build/compile_commands.json >
+~/opentes3-work/compile_commands.json` (only if the build stage's /build survives into the image; else copy it
+in the runtime stage). Maintainer/coordinator decision; tooling only, no player effect.

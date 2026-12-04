@@ -2469,3 +2469,13 @@ Run, after the hotfix 13 proof, on an idle machine (~1.3 h):
 
     git -C <hotfix13 sweep worktree> cherry-pick <the CL (OT3-1670) s989 weather knob commit>   # only if pinned before it
     GFX_SWEEP_WT=<hotfix13 sweep worktree> GFX_ENGINE_TAG=morrowind:test GFX_PEER_TAG=openmw-mp:tier2 bash ~/opentes3-work/gfx-batch.sh 45-clear 45-ovc 45-ovc-wx0; node ~/opentes3-work/gfx-batch-read.mjs 45
+
+---
+
+## 2026-12-04: research pass 220 (OT3-1674 tooling, worktree gfx1065-12042219g)
+
+Bake running (hotfix 13): nothing executed beyond reads and `bash -n`. Found the bake's configure in the tracked
+`configure-openmw.sh` (the brief thought it absent); copied its exact CMAKE_CXX_FLAGS (bake log confirms) into
+`~/opentes3-work/bin/em-syn.sh` (`.bak` kept), added a compile_commands.json mode, and drafted (not applied)
+`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` + a Dockerfile copy line. Details: compile-gap.md "pass 220". Queue
+unchanged; em-syn still needs the one-time emsdk copy after the bake.
