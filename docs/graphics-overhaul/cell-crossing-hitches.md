@@ -71,6 +71,28 @@ Already pending, not repeated here: C1 cache expiry (OT3-1548) + s1549 (OT3-1556
 Not recommended now: real worker threads for the WorkQueue (the known event-loop starvation, a big change); a
 parallel texture decode in a worker (DDS is already compressed; the decode share is unknown until X1).
 
+## Which of X2-X5 first (decision rule, from the X1 numbers)
+
+Run `python3 docs/graphics-overhaul/tools/crossing-stalls.py <data dir> --hours 24` on the live logs once the
+OT3-1676 engine is live (read-only; prints per renderer/adapter/tier, no session, account, IP or cell). It prints the
+share of `crossMs` in NIF parse, textures, physics/navmesh and the rest, the StreamFS wait `sfs` (a share of
+`crossMs` that sits *inside* the phases, not a fifth slice), the p90 of ms per crossing and the p90 of `crossState`
+ms per crossing, then the pick below:
+
+1. **Nothing** if ms/crossing p90 < 250 ms: crossings are not the hitch, stop here.
+2. **X2 / OT3-1677 first** if `sfs` >= 40% of `crossMs` (the crossing waits on the network/StreamFS; the 2026-12-01
+   logs suggested about half). Page/worker only, no rebake.
+3. **X4 (+X5) / OT3-1679 first** if the CPU part, `nif + tex - sfs`, is >= 40% (warm data still parses inline).
+   Needs a rebake; check memory with C1. X5 alone only if the slow bucket is fast movers.
+4. Neither reaches 40%: the larger of `sfs` and `nif + tex - sfs` decides, as above. `phys` >= 30% is a new
+   finding (navmesh/physics insert) and gets its own ticket instead.
+5. **X3 / OT3-1678 in parallel** whenever `crossState` p90 >= 500 ms per crossing (server only; no frame gain, it
+   fixes the post-crossing door/loot pop), whatever 2-4 picked.
+
+Read it per adapter class and tier too: if one bucket (say `webgl2 intel low`) flips the pick, build for the bucket
+holding most crossings. Caveat: `deploy/mp-health.py` (line 213) sums `crossState` with `(\d+)\b`, which on the
+`n:ms` form reads the count, not the ms, so its "server cell state total ... ms" is a count; use crossing-stalls.py.
+
 ## Proof
 
 X1 first; then s1549 (`MEASURE_ON=1 SCENARIOS="s1549"`) default vs each change: per-crossing worst frame and p95,

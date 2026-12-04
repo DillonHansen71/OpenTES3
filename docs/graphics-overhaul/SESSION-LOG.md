@@ -2497,3 +2497,12 @@ in `crossTex` (it happens at the first draw). `deploy/mp-health.py` sums them ("
 `/clientlog` parsers in `server/src/net/http.ts` are unchanged and read the same values with the fields present.
 Tests: `server/test/crosstelemetry.test.ts` (6, fail before), Lua runner 4394/0 (6 new), syn-hooks ok both ways on the
 four C++ files, emasm-args/emexports/glperf/mphealth pass, tsc clean. Needs an engine rebake; then s1549 reads it.
+
+## Pass 222 (2026-12-04): crossing-stalls.py and the X2-X5 decision rule
+
+Added `tools/crossing-stalls.py` (read-only, stdlib, reuses compile-stalls.py helpers): buckets the OT3-1676 fields
+per renderer/adapter class/tier, prints phase shares of crossMs (nif/tex/phys/rest, sfs inside them), ms/crossing
+p50/p90, worst>=1s share and crossState p90, then the pick. Tested on a synthetic 400-line log (no session/IP leaks).
+Decision rule written into `cell-crossing-hitches.md`: p90 < 250 ms none; sfs >= 40% -> OT3-1677; nif+tex-sfs >= 40%
+-> OT3-1679; else the larger; crossState p90 >= 500 ms -> OT3-1678 in parallel. Found: mp-health.py's crossState sum
+reads the count from `n:ms`, not the ms.
