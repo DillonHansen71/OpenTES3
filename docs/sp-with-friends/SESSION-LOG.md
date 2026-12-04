@@ -1378,3 +1378,8 @@ Scanned every SCPT and INFO result in the three ESMs for player stat, level, spe
 - Spells: the uncaused AddSpell paths (vampire onset, werewolf rings/change, Corprus on Dagoth Gares' death) only count `spell_add{result=uncaused}` (metric + info log, no anomaly); corprus is covered by OT3-616. Not a player-visible false positive; left as is.
 - Reputation: ModReputation is journal-backed or the guild-master kill; the window budget holds/pays it (finding 043).
 - Bounty: every lowering is a guard or scanned fixer (052); unchanged.
+
+## Pass 143 (2026-12-04): finding 192 fixed
+
+- **Fixed 192 (OT3-1682):** stat-raise-refs.json (scan-quests statRaiseRefs) + core/statraises.ts: activating the
+  Bittercup explains one +20 attribute step. Retail scan: no other object script raises a stat past 15. Next finding 193.

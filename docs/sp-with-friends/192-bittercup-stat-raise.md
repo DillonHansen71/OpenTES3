@@ -5,5 +5,10 @@
   by 20 (`Player->Mod<Attr>, 20`). The +20 is one step over STAT_IMPLAUSIBLE_STEP (15): one `stat_raise` anomaly.
   `noteGain` ignores causes; an `activate` cause is present but too general to accept on its own.
 - **Who:** anyone who drinks from the Bittercup (one-time). **Severity:** low (one observe flag).
-- **Status:** open (OT3-1682). Fix direction: a content-derived "this activation's script raises an attribute by N"
-  table (scan-quests), accepted only after activating that object.
+- **Status:** fixed, unbaked (OT3-1682). `tools/scan-quests.mjs statRaiseRefs` writes `stat-raise-refs.json`
+  (cellKey -> refKey -> {"attributes:<id>"|"skills:<id>": N} for every placed activatable object whose script has
+  `Player->Mod<Stat>, N`, N > 0); required in `build-tables.sh` and `verify-images.sh`. `core/statraises.ts`: an
+  ObjectActivated of THAT ref (reach + refClaim, as blessings) explains ONE later one-step raise of a listed stat by
+  at most N within 120 s (at most 4 pending per player); the bucket still pays it. Retail scan: the Bittercup is the
+  only script over the 15-point signal (all eight attributes at 20). Test `server/test/bittercup192.test.ts`
+  (fails before). Needs a peer (tier2) rebuild for the table; no engine rebake.

@@ -868,6 +868,33 @@ export class ContentTable {
   }
   get blessingRefCount(): number { return this.blessingRefs.size; }
 
+  /** finding 192 (OT3-1682): stat-raise-refs.json -- cellKey -> refKey -> {"attributes:<id>" |
+   *  "skills:<id>": amount} a placed object's script raises (tools/scan-quests.mjs statRaiseRefs: the
+   *  Bittercup), in the world's key space. Unset = no table: such a raise is noted as before. */
+  private rawStatRaiseRefs: Record<string, Record<string, unknown>> | undefined = undefined;
+  private statRaiseRefMap = new Map<string, Record<string, number>>();
+  setStatRaiseRefs(table: Record<string, Record<string, unknown>>): void {
+    this.rawStatRaiseRefs = table;
+    const out = new Map<string, Record<string, number>>();
+    for (const [cell, refs] of Object.entries(remapTableKeys(table, this.scanIdxMap) ?? {})) {
+      if (!refs || typeof refs !== 'object') continue;
+      for (const [r, v] of Object.entries(refs)) {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+        const raises: Record<string, number> = Object.create(null);
+        for (const [k, n] of Object.entries(v as Record<string, unknown>).slice(0, 64)) {
+          if (/^(attributes|skills):[a-z]{1,32}$/.test(k) && typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 100) raises[k] = n;
+        }
+        if (Object.keys(raises).length > 0) out.set(`${cell.toLowerCase()}|${r}`, raises);
+      }
+    }
+    this.statRaiseRefMap = out;
+  }
+  /** finding 192: the stats this content ref's script raises and by how much; undefined = none. */
+  statRaisesOf(cellKey: string, refKey: string): Readonly<Record<string, number>> | undefined {
+    return this.statRaiseRefMap.get(`${cellKey.toLowerCase()}|${refKey}`);
+  }
+  get statRaiseRefCount(): number { return this.statRaiseRefMap.size; }
+
   /** OT3-951: speaker-refs.json -- cellKey -> refKey -> record id of every placed NPC whose own
    *  dialogue results cast at or remove a spell from the player (tools/scan-quests.mjs speakerRefs:
    *  Divayth Fyr, the temple healers), in the world's key space. The cure check takes a
@@ -994,6 +1021,7 @@ export class ContentTable {
     if (this.rawActorHomes) this.setActorHomes(this.rawActorHomes); // OT3-1063 (finding 048)
     if (this.rawBlessingRefs) this.setBlessingRefs(this.rawBlessingRefs); // OT3-945
     if (this.rawMenuLocals) this.setMenuLocals(this.rawMenuLocals); // finding 171
+    if (this.rawStatRaiseRefs) this.setStatRaiseRefs(this.rawStatRaiseRefs); // finding 192
     if (this.rawSpeakerRefs) this.setSpeakerRefs(this.rawSpeakerRefs); // OT3-951
     if (this.rawRefSouls) this.setRefSouls(this.rawRefSouls); // OT3-974
     if (this.rawStashChests) this.setStashChests(this.rawStashChests); // OT3-179
@@ -1407,6 +1435,13 @@ export class ContentTable {
         log('info', 'content_table.menu_locals', { refs: table.menuLocalRefCount });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log('error', 'content_table.bad_menu_locals', { error: String(err) });
+      }
+      // finding 192: the objects whose scripts raise a player stat by an amount. Missing = none.
+      try {
+        table.setStatRaiseRefs(JSON.parse(await readFile(join(phaseDir, 'stat-raise-refs.json'), 'utf8')) as Record<string, Record<string, unknown>>);
+        log('info', 'content_table.stat_raise_refs', { refs: table.statRaiseRefCount });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log('error', 'content_table.bad_stat_raise_refs', { error: String(err) });
       }
       // OT3-951: the placed NPCs whose own dialogue results cure. Missing = none: a healer's cure
       // bought in dialogue has no speaker cause (counted under observe, refused under enforce).

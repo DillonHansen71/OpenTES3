@@ -31,6 +31,7 @@ import { checkRecordStates } from './containerstates';
 import { departures, type RedeclareBasis } from './departures';
 import { cureCheck, EFFECT, type Eff } from './curecheck';
 import { blessings } from './blessings';
+import { statRaises } from './statraises';
 import { castCheck } from './castcheck';
 import { progressCheck, INCREASES_PER_LEVEL, PROGRESS_STEP } from './progresscheck';
 import { refusals } from './refusals';
@@ -1106,7 +1107,10 @@ function handleNumberMap(ctx: StateCtx, player: Player, body: LTable, field: 'at
         // Finding 191: a learned ability's points land on the base in one step (vampirism's
         // onset: +20 to three attributes, +30 to eight skills, from a timed global script with
         // no other cause). Judged once its spellbook add has had time to arrive.
-        holdStatRaise(ctx, player, field, k, declared[k] ?? 0, v, nowMs);
+        // Finding 192: an object whose script raises this stat by this much, just activated (the
+        // Bittercup's +20), explains it once.
+        if (statRaises.explains(player, field, k, v - (declared[k] ?? 0))) metrics.implausibleGains.inc({ kind: 'stat_raise_activate' });
+        else holdStatRaise(ctx, player, field, k, declared[k] ?? 0, v, nowMs);
       }
       if (v <= from) continue;
       const grant = spendBucket(player, `${field}:${k}`, v - from, nowMs);

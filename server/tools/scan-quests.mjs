@@ -1458,6 +1458,47 @@ export function blessingRefs(placed, scripts, attached, kinds) {
   return out;
 }
 
+/** OT3-1063 (finding 192): the player stats a script RAISES by a fixed amount --
+ *  `Player->Mod<Attribute|Skill>, N` with N > 0 -> {"attributes:<id>" | "skills:<id>": max N}. The
+ *  Bittercup (bittercup: +20 to the best attribute, -20 to the worst) is the one retail object over
+ *  the 15-point stat_raise signal. Set<Stat> (an absolute value) is not a raise by an amount. */
+const STAT_ATTRS = ['strength', 'intelligence', 'willpower', 'agility', 'speed', 'endurance', 'personality', 'luck'];
+const STAT_SKILLS = ['block', 'armorer', 'mediumarmor', 'heavyarmor', 'bluntweapon', 'longblade', 'axe', 'spear', 'athletics',
+  'enchant', 'destruction', 'alteration', 'illusion', 'conjuration', 'mysticism', 'restoration', 'alchemy', 'unarmored',
+  'security', 'sneak', 'acrobatics', 'lightarmor', 'shortblade', 'marksman', 'mercantile', 'speechcraft', 'handtohand'];
+export function scriptStatRaises(text) {
+  const out = {};
+  if (!text) return out;
+  for (const line of text.split(/\r?\n/)) {
+    const code = line.replace(/;.*$/, '');
+    const m = /\bplayer\s*->\s*mod(\w+)\s*,?\s*(\d+)\b/i.exec(code);
+    if (!m) continue;
+    const stat = m[1].toLowerCase(), n = Number(m[2]);
+    const key = STAT_ATTRS.includes(stat) ? `attributes:${stat}` : STAT_SKILLS.includes(stat) ? `skills:${stat}` : undefined;
+    if (key && n > 0) out[key] = Math.max(out[key] ?? 0, n);
+  }
+  return out;
+}
+
+/** finding 192: stat-raise-refs.json -- cellKey -> refKey -> {stat: amount} for every placed object a
+ *  player can activate (an interactable kind) whose local script raises a player stat by a fixed
+ *  amount (scriptStatRaises). The server accepts one such raise after the player activated THIS ref
+ *  (core/statraises.ts), so a client cannot name the Bittercup it never touched. */
+export function statRaiseRefs(placed, scripts, attached, kinds) {
+  const byObj = new Map();
+  for (const [sid, objs] of attached) {
+    const r = scriptStatRaises(scripts.get(sid));
+    if (Object.keys(r).length === 0) continue;
+    for (const o of objs) if (kinds.has(o)) byObj.set(o, r);
+  }
+  const out = {};
+  for (const [refKey, p] of placed) {
+    const r = byObj.get(p.id);
+    if (r && p.cell) (out[p.cell] ??= {})[refKey] = r;
+  }
+  return out;
+}
+
 /** OT3-1063 (finding 171): a script's MENU-WAIT values -- localName -> the values it holds only
  *  while its own MessageBox waits for an answer: set right after a MessageBox with buttons, and read
  *  back by an `if ( local == value )` block that polls GetButtonPressed (shrineImperial QuestionState
@@ -2487,6 +2528,8 @@ export function scan(files, opts = {}) {
   const blessings = blessingRefs(db.placed, db.scripts, db.attached, db.kinds); // OT3-945
   report.blessingRefs = Object.values(blessings).reduce((n, c) => n + Object.keys(c).length, 0);
   const menuWaits = menuLocalRefs(db.placed, db.scripts, db.attached); // finding 171
+  const statRaises = statRaiseRefs(db.placed, db.scripts, db.attached, db.kinds); // finding 192
+  report.statRaiseRefs = Object.values(statRaises).reduce((n, c) => n + Object.keys(c).length, 0);
   report.menuLocalRefs = Object.values(menuWaits).reduce((n, c) => n + Object.keys(c).length, 0);
   const speakers = speakerRefs(db.placed, db.dials); // OT3-951
   report.speakerRefs = Object.values(speakers).reduce((n, c) => n + Object.keys(c).length, 0);
@@ -2504,7 +2547,7 @@ export function scan(files, opts = {}) {
   // when it refuses a write of a global the character has no stored value for (core/quests.ts).
   const globalDefaults = Object.fromEntries([...db.globals].filter(([, v]) => Number.isFinite(v)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   report.globalDefaults = Object.keys(globalDefaults).length;
-  return { cells: cellTable, quests, stages, scriptClasses: classes, storyKills, refs: refTables.refs, refEffects: refTables.effects, locks, positions, organicLoot: loot, actors, evidence, guards, memberReads: memberReadRefs, memberWrites: memberWriteRefs, clientLocals, blessings, menuWaits, speakers, souls, stashes, globalDefaults, report };
+  return { cells: cellTable, quests, stages, scriptClasses: classes, storyKills, refs: refTables.refs, refEffects: refTables.effects, locks, positions, organicLoot: loot, actors, evidence, guards, memberReads: memberReadRefs, memberWrites: memberWriteRefs, clientLocals, blessings, menuWaits, statRaises, speakers, souls, stashes, globalDefaults, report };
 }
 
 /*
@@ -2815,6 +2858,7 @@ export function writeTables(outDir, t) {
   if (t.clientLocals) w('client-local-refs.json', t.clientLocals); // finding 185 (optional for the server)
   if (t.blessings) w('blessing-refs.json', t.blessings); // OT3-945 (optional for the server)
   if (t.menuWaits) w('menu-locals.json', t.menuWaits); // finding 171 (optional for the server)
+  w('stat-raise-refs.json', t.statRaises ?? {}); // finding 192 (OT3-1682; always written, optional for the server)
   if (t.speakers) w('speaker-refs.json', t.speakers); // OT3-951 (optional for the server)
   if (t.souls) w('ref-souls.json', t.souls); // OT3-974 (optional for the server)
   if (t.stashes) w('stash-chests.json', t.stashes); // OT3-179

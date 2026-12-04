@@ -26,6 +26,7 @@ import { calendarAfter, daysPassed } from './worldtime';
 import { log } from '../log';
 import { cureCheck } from './curecheck';
 import { blessings } from './blessings';
+import { statRaises } from './statraises';
 import { hintGold } from './economy';
 import { itemSources } from './itemsource';
 import type { ScriptClassLists } from './content-table';
@@ -618,10 +619,14 @@ export class Quests {
     // the spells THIS content ref casts may land as the player's own active spells (blessings.ts).
     // Not the client's `rid`: the ref the table knows, in the named cell and in reach.
     const casts = ref.kind === 'ref' ? blessings.castsOf?.(cellKey, ref.key) : undefined;
-    const real = casts !== undefined && this.ctx.refClaim?.(player, 'ObjectActivated', cellKey, ref, 'touch') === undefined;
+    // Finding 192: the stats THIS content ref's script raises (the Bittercup), same rule.
+    const raises = ref.kind === 'ref' ? statRaises.raisesOf?.(cellKey, ref.key) : undefined;
+    const claimed = (casts !== undefined || raises !== undefined) && this.ctx.refClaim?.(player, 'ObjectActivated', cellKey, ref, 'touch') === undefined;
+    const real = casts !== undefined && claimed;
     // OT3-322: a shrine's cast is a cure cause. OT3-949: the same ref's spells, never the `rid`.
     cureCheck.noteActivate(player, real ? casts : undefined);
     if (real) blessings.noteActivated(player, cellKey, ref.key);
+    if (raises !== undefined && claimed) statRaises.noteActivated(player, cellKey, ref.key);
   }
 
   // OT3-95: a client activated an object whose local script is WORLD-class (scripts/mp/
