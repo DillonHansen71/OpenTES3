@@ -1,8 +1,47 @@
-# Graphics overhaul (OT3-1065): ranked list of tickets
+# Graphics overhaul (OT3-1065): index
 
-**Maintainer decisions, one page: [`DECISIONS-PENDING.md`](DECISIONS-PENDING.md) (read this first).**
+Notes only (no code from this ticket). This first screen is the map: status, decisions, then the main
+notes by area. The full history (ranked lists, apply orders, conversions, every note in pass order) is below.
 
-## Status at a glance (2026-12-04, pass 207, hotfix 13)
+## 1. Status (2026-12-04, pass 207, hotfix 13)
+
+| | what |
+|---|---|
+| **Applied, awaiting bake/sweep** | Group C batch (passes 205/206), OT3-1110 HDR steps 2-4 (`1bd7910d8`, off by default), OT3-1185 first person (`d3330b62e`), OT3-1202/1220 blood (s1580), OT3-1538 fades/light (s1545, s1581), OT3-1649 WebGPU pipeline counters, OT3-1655 page memory watch, OT3-1676 crossing timers. How to read the proof: [`hotfix13-verdict-guide.md`](hotfix13-verdict-guide.md). Interior HDR look waits for OT3-1194 (`rank6-parity.diff`). |
+| **Waiting on the maintainer** | 8 ready patches plus K34 and K1, and 7 look diffs: [`APPROVE-PATCHES.md`](APPROVE-PATCHES.md); look calls: [`look-calls.md`](look-calls.md) and the tickets named "LOOK CALL:". |
+| **Plans only (no diff)** | OT3-1412 eyeshine ([`look-OT3-1412-plan.md`](look-OT3-1412-plan.md)), OT3-1649 part 2, loading-screen pipeline prewarm ([`webgpu-pipeline-prewarm-plan.md`](webgpu-pipeline-prewarm-plan.md)). |
+
+## 2. Decisions
+
+**[`DECISIONS-PENDING.md`](DECISIONS-PENDING.md): every open maintainer call on one page. Read this first.**
+Older summaries: [`SUMMARY-2026-12.md`](SUMMARY-2026-12.md) (passes 42-75), [`STANDING-INSTRUCTIONS.md`](STANDING-INSTRUCTIONS.md).
+
+## 3. By area (main notes; `archive/` = converted to Plane tickets)
+
+| area | start here | also |
+|---|---|---|
+| Lighting | [`archive/lighting-dark-to-light-s1280.md`](archive/lighting-dark-to-light-s1280.md), [`archive/lighting-light-limits.md`](archive/lighting-light-limits.md) | `archive/lighting-ambient-interiors-night.md`, `archive/lighting-interior-quality.md`, `archive/lights-exterior-lamps-day-night.md`, `archive/lights-mood-negative-darkness-daylight.md`, `archive/lights-sea-glow-blue-coast-refs.md`, `archive/interior-fog-distance-colour.md`, `archive/windows-daylight-night-glow.md`, [`effects-night-eye-light-spell-vision.md`](effects-night-eye-light-spell-vision.md), [`creatures-eyes-eyeshine-night.md`](creatures-eyes-eyeshine-night.md) |
+| Shadows | [`perf-integrated-gpu-shadow-cap.md`](perf-integrated-gpu-shadow-cap.md), [`perf-indoor-shadows.md`](perf-indoor-shadows.md) | [`perf-ot3-1187-shadowskip.md`](perf-ot3-1187-shadowskip.md), `archive/shadows-reach-softness.md`, `archive/shadows-night-light-and-band.md`, `archive/shadows-rock-band-mesh-read.md` |
+| Water | [`upstream-refraction-rtt-removal.md`](upstream-refraction-rtt-removal.md), [`water-interior-fake-sun-glint-lamps.md`](water-interior-fake-sun-glint-lamps.md) | [`water-ashmire-mud-pools-bubbles.md`](water-ashmire-mud-pools-bubbles.md), `archive/water-reflection-shore.md`, `archive/water-absorption-caustics-regions.md`, `archive/water-ripples-wakes-splashes.md`, `archive/water-falls-fountains-mist.md`, `archive/underwater-view-diving.md` |
+| Sky / weather | [`sky-time-of-day-colour-curves.md`](sky-time-of-day-colour-curves.md), [`renderer-pair-sky-band-decision.md`](renderer-pair-sky-band-decision.md) | [`solstheim-look.md`](solstheim-look.md), `archive/sky-weather-sunglare-particles.md`, `archive/sky-scattering-from-weather-colours.md`, `archive/night-sky-moons-stars.md`, `archive/fog-exterior-aerial-weather.md`, `archive/weather-overcast-light-cloud-shadows.md`, `archive/rain-storm-wet-world-lightning.md`, `archive/storms-ash-blight-particles-veils.md` |
+| Materials, meshes, terrain, effects | [`terrain-composite-map-lod-border.md`](terrain-composite-map-lod-border.md), [`terrain-texture-transitions-height-blend.md`](terrain-texture-transitions-height-blend.md) | [`paging-lamps-banners-beyond-active-grid.md`](paging-lamps-banners-beyond-active-grid.md), [`renderer-msaa-alpha-test-foliage.md`](renderer-msaa-alpha-test-foliage.md), [`renderer-atlas-shared-state-black-holes.md`](renderer-atlas-shared-state-black-holes.md), [`s992-black-land-4af9ae17.md`](s992-black-land-4af9ae17.md), actors (`actors-*.md`, [`animation-smooth-transitions-blending.md`](animation-smooth-transitions-blending.md)), effects (`effects-*.md`), `archive/materials-*.md`, `archive/meshes-*.md`, `archive/textures-*.md`, `archive/particles-lighting-classes-glow-census.md`, look plans `look-OT3-*-plan.md` |
+| Post-processing (AA, tone, HDR) | `archive/post-tonemap-bloom-grading.md`, `archive/post-antialiasing.md` | `archive/post-ssao-sharpen.md`, `archive/aa-release-5-measured.md`, UI sharpness: [`ui-hidpi-gui-scale-text-icons.md`](ui-hidpi-gui-scale-text-icons.md), [`ui-inventory-doll-hidpi-aliasing.md`](ui-inventory-doll-hidpi-aliasing.md), [`ui-world-map-blocky-coast.md`](ui-world-map-blocky-coast.md) |
+| Performance / telemetry | [`perf-s90-draw-attribution.md`](perf-s90-draw-attribution.md), [`live-telemetry-2026-12-04.md`](live-telemetry-2026-12-04.md), [`cell-crossing-hitches.md`](cell-crossing-hitches.md) | per-frame CPU bundle: [`perf-webgl2-uniform-apply-walk.md`](perf-webgl2-uniform-apply-walk.md), [`perf-osg-refcount-mutex-stale-builder.md`](perf-osg-refcount-mutex-stale-builder.md), [`perf-osg-stategraph-light-churn.md`](perf-osg-stategraph-light-churn.md), [`perf-webgpu-bindresources-same-graph.md`](perf-webgpu-bindresources-same-graph.md), [`perf-webgl2-glue-per-call-overhead.md`](perf-webgl2-glue-per-call-overhead.md), [`perf-webgpu-draw-timers-in-production.md`](perf-webgpu-draw-timers-in-production.md), [`perf-ico-flush-deleted-gl-objects.md`](perf-ico-flush-deleted-gl-objects.md), [`perf-osg-patch-bundle-fl1-sg2-ua1b.md`](perf-osg-patch-bundle-fl1-sg2-ua1b.md); [`perf-low-tier-budget-review.md`](perf-low-tier-budget-review.md), [`perf-local-map-rtt-cell-crossing.md`](perf-local-map-rtt-cell-crossing.md), [`perf-webgpu-s994-far-shore-frame.md`](perf-webgpu-s994-far-shore-frame.md), [`upstream-rendering-since-fork.md`](upstream-rendering-since-fork.md), `archive/perf-cpu-draw-calls.md`, `archive/perf-low-tier-laptops.md` |
+| Memory / loading | [`memory-budget.md`](memory-budget.md), [`perf-memory-loading-caches.md`](perf-memory-loading-caches.md) | `archive/perf-memory-gpu-budget.md`, `archive/loading-first-look.md`, [`demo-path.md`](demo-path.md) |
+| Audio | [`audio-web.md`](audio-web.md) | [`perf-webaudio-listener-fanout.md`](perf-webaudio-listener-fanout.md) |
+| First person | [`first-person-view.md`](first-person-view.md) | `archive/first-person-viewmodel-walls-shadow.md` |
+| Compile / shaders / tooling | [`compile-gap.md`](compile-gap.md), [`webgl2-program-link-stalls.md`](webgl2-program-link-stalls.md) | [`webgpu-pipeline-prewarm-plan.md`](webgpu-pipeline-prewarm-plan.md), [`renderer-fxc-shader-compat.md`](renderer-fxc-shader-compat.md), [`renderer-fxc-prototype-shaders.md`](renderer-fxc-prototype-shaders.md), [`renderer-web-fixed-function-state-audit.md`](renderer-web-fixed-function-state-audit.md), [`renderer-webgpu-host-test-ubsan.md`](renderer-webgpu-host-test-ubsan.md), `tools/compile-stalls.py`, `tools/crossing-stalls.py`, `drafts/` (scenario and diff drafts) |
+| Process | [`SESSION-LOG.md`](SESSION-LOG.md) (newest passes, queue), [`SESSION-LOG-ARCHIVE.md`](SESSION-LOG-ARCHIVE.md) (passes 1-25) | [`stranded-work-audit.md`](stranded-work-audit.md), [`hotfix13-verdict-guide.md`](hotfix13-verdict-guide.md), [`STANDING-INSTRUCTIONS.md`](STANDING-INSTRUCTIONS.md) |
+
+The old ranked top 10 (pass 61) stays below as history. Superseded parts: rank 6's OT3-1110 HDR steps are now
+applied (hotfix 13, off by default); rank 3's AA pass is live since release 5; rank 1, 4, 7, 8 and 10 patches
+moved into `APPROVE-PATCHES.md` / `DECISIONS-PENDING.md`, which are current. Each rank's notes are in its area above.
+
+---
+
+# Full history (chronological)
+
+## Status at a glance (2026-12-04, pass 207): original text
 
 - **Applied on OpenTES3 for hotfix 13 (graphics-related, all awaiting the engine rebake + bake/sweep):** the Group C
   batch (stranded int-gfx work, pass 205/206), OT3-1110 HDR steps 2-4 (`1bd7910d8`, off by default), OT3-1185
@@ -29,7 +68,7 @@ each with its own "📎 <file>" comment on OT3-1065, and is listed at the end of
 
 Priorities: P0 = urgent, P1 = high, P2 = medium, P3 = low.
 
-## Ranked top 10
+## Ranked top 10 (pass 61; partly superseded, see the note at the top)
 
 Re-ranked by pass 61 (2026-12-04) to place pass 60's upstream ports; ranks 1-3 and the order of the rest from pass 52
 stand (perf first, then the look; every item fits `perf-budget.md`). Reasoning:
