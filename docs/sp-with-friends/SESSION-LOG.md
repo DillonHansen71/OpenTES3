@@ -1355,3 +1355,16 @@ shared actor:
 - **Readiness review** for the switch after hotfix 13: checklist at the top of `scriptclasses-live.md`. 171-175 and
   185 are in the hotfix 13 bake (`8093645c3`); 188 (`4f56d9a9a`) and 189 (`07d7e0229`) are not, so the switch waits
   for the next peer image plus the proof list (s1596/s1597 included). No new defect. Next finding 190.
+
+## Pass 141 (2026-12-04): guild promotion chains past the first contract
+
+- Posted the scriptClasses go/no-go summary on OT3-1667 and OT3-1063.
+- **Shared guild masters killed by a friend's quest:** Trebonius (MG_Guildmaster 100), Sjoring Hard-Heart
+  (FG_/TG_KillHardHeart 100), Eydis/Lorbumol (FG_KillCronies), Hrundi (TG_Hostage) and Bolvyn Venim
+  (HR_Archmaster) are all in story-kills.json. A licensed fight forks into the killer's phase (OT3-269), and
+  every other unique non-hostile NPC dies per character (OT3-270), so a friend's chain keeps its master.
+  The rank checks are per character (OT3-51). The OnDeath scripts are client class, granted to the death's
+  owners (OT3-292). No defect there.
+- **Found and fixed 190 (OT3-1680):** the OnDeath double PCRaiseRank in sjoringScript and enoHlaaluScript was
+  flagged multi_step + no_cause. The character's own kill is now the cause, and it allows two steps. Next finding 191.
+

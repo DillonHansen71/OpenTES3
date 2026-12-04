@@ -2468,8 +2468,12 @@ export class Quests {
       else if (ranks !== 'unchecked' && rank > Math.max(ranks, 1)) why.push('rank_bound');
       const rises = rank > hadRank;
       const reinstated = had?.expelled === true && expelled === false;
-      if (rank - hadRank > 1) why.push('multi_step');
-      if ((rises || reinstated) && !this.factionCause(player)) why.push('no_cause');
+      // Finding 190: the character's own kill of a guild master whose OnDeath raises the rank
+      // (sjoringScript, enoHlaaluScript: two PCRaiseRank, no dialogue, no journal) is the cause,
+      // and its two steps are honest.
+      const killCause = rises && this.ctx.killEffects?.ownKillEffect(player, 'faction') === true;
+      if (rank - hadRank > (killCause ? 2 : 1)) why.push('multi_step');
+      if ((rises || reinstated) && !killCause && !this.factionCause(player)) why.push('no_cause');
       if (why.length > 0) {
         const enforce = this.ctx.factionCheck === 'enforce';
         // Enforce: a multi-step rise WITH a cause is clamped to one step; anything else refused.

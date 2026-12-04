@@ -318,6 +318,18 @@ export class KillEffects {
     return d === undefined || this.flag(reporter, kind, what, d);
   }
 
+  /** Finding 190: did the reporter itself just kill (WINDOW_MS, a cell it sees; the killer, a
+   *  party member sharing it, or every witness of a death no human fought) an actor whose OnDeath
+   *  script gives this kind of effect? That death is the cause of the effect: sjoringScript
+   *  (Fighters Guild master) and enoHlaaluScript (Morag Tong grandmaster) run PCRaiseRank twice
+   *  from OnDeath with no dialogue and no journal write. Off mode keeps no deaths: never a cause. */
+  ownKillEffect(reporter: Player, kind: 'item' | 'faction' | 'topic', now = Date.now()): boolean {
+    if (reporter.system === true || !this.ctx.isKillEffect) return false;
+    this.prune(now);
+    return this.deaths.some((d) => this.ctx.isKillEffect!(d.recordId, kind) && cellsVisible(reporter.cellKey, d.cellKey) &&
+      (this.owns(d.fighters, reporter) || d.owners?.has(reporter.charId) === true));
+  }
+
   /** OT3-319: does witness `p`'s own kill tally (GetDeadCount, Dead filters) count this death?
    *  Yes for a death no human is named for (a guard, a fall: every witness, as before), the
    *  killer, a party member sharing the kill and an assist; a bystander is not credited, in
