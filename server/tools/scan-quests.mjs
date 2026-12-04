@@ -1470,6 +1470,7 @@ export function menuLocals(text) {
   const locals = new Set();
   for (const l of lines) { const m = /^\s*(short|long|float)\s+(\w+)/i.exec(l); if (m) locals.add(m[2].toLowerCase()); }
   const out = visitLocals(lines, locals);
+  for (const [n, vs] of Object.entries(poseLocals(lines, locals))) for (const v of vs) if (!(out[n] ?? []).includes(v)) (out[n] ??= []).push(v);
   if (!/getbuttonpressed/i.test(text)) return out;
   const waits = (name, v) => {
     const head = new RegExp(`^\\s*(?:else)?if\\s*\\(?\\s*${name}\\s*==\\s*${v}\\s*\\)?\\s*$`, 'i');
@@ -1526,6 +1527,36 @@ function visitLocals(lines, locals) {
     if (!m) continue;
     const n = m[1].toLowerCase(), v = Number(m[2]);
     if (v !== 0 && reset.has(n) && !(out[n] ?? []).includes(v)) (out[n] ??= []).push(v);
+  }
+  return out;
+}
+
+/** OT3-1063 (finding 187): a script's POSE values -- localName -> every non-zero literal value of a
+ *  local in a script whose only lasting effect is a RELATIVE move or turn (Move, MoveWorld, Rotate,
+ *  RotateWorld) of itself or a named ref: Shishi_door (doOnce 2 once the skull has lowered the
+ *  platform), MoveTriolith (On 2 once the triolith has sunk), HolamayanCover (open 1 while the
+ *  monastery cover stands open). The desktop game keeps the moved pose in its save beside the local;
+ *  the browser never loads a save, so after a relog the object stands at its content-file pose while
+ *  the filed local says "already moved": the platform is up and the skull is dead, the cover stays
+ *  shut through the dawn window and turns the wrong way at its close. Such a local only describes a
+ *  pose nobody keeps, so it is never filed or replayed (the menu-wait table): after a relog the
+ *  script starts from the pose it actually finds. Scripts with any other lasting effect (items,
+ *  journal, globals, enable/disable, an absolute SetPos/SetAngle/SetAtStart that re-derives the
+ *  pose, a CellChanged block) are left alone. */
+const POSE_MOVES = /^\s*(?:(?:"[^"]+"|\w+)\s*->\s*)?(?:move|moveworld|rotate|rotateworld)\b/i;
+const POSE_LASTING = /\b(?:additem|removeitem|journal|setjournalindex|addtopic|enable|disable|placeitem\w*|placeatpc|placeatme|startscript|stopscript|addspell|removespell|lock|unlock|cast|explodespell|setpos|setangle|position\w*|moddisposition|setdisposition|playgroup|loopgroup|setwaterlevel|modwaterlevel|cellchanged|getbuttonpressed|aiwander|aifollow\w*|aiescort\w*|aitravel|startcombat|sethealth|modhealth|setscale|drop|equip|activate)\b/i;
+function poseLocals(lines, locals) {
+  if (!lines.some((l) => POSE_MOVES.test(l))) return {};
+  const body = lines.filter((l) => !/^\s*(short|long|float|begin|end)\b/i.test(l));
+  if (body.some((l) => POSE_LASTING.test(l))) return {};
+  const out = {};
+  for (const l of body) {
+    const m = /^\s*set\s+(\w+)\s+to\s+(.+?)\s*$/i.exec(l);
+    if (!m) continue;
+    const n = m[1].toLowerCase();
+    if (!locals.has(n)) return {}; // a global or another object's member: a lasting write
+    const v = /^\(?\s*(-?\d+)\s*\)?$/.exec(m[2]);
+    if (v && Number(v[1]) !== 0 && !(out[n] ?? []).includes(Number(v[1]))) (out[n] ??= []).push(Number(v[1]));
   }
   return out;
 }

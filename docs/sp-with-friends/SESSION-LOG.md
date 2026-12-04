@@ -1304,3 +1304,10 @@ No new product finding; two scenario defects fixed, one flake left as a lead.
 - **Divayth Fyr's cure:** covered by 109 and 134 (the Casts on the player are bonuses on top of RemoveSpell). No defect.
 - **Found 186 (low, open):** EndGame's PlayGroup Death1 on Akulakhan and the bridge is never kept per character; a
   relog brings both back whole. Sotha Sil's lever-doors checked for the same shape: consistent after a relog.
+
+## Pass 136 (2026-12-04): what the desktop save keeps that the browser re-derives
+
+- Audited the classes the vanilla save holds beyond our persistence: script positions/rotations, scale, animations,
+  lights, sound loops, doors, water, item conditions, locals of non-watched objects (see finding 187's audit list).
+- **Found and fixed 187 (medium):** relative Move/Rotate scripts' done-state locals were filed while the pose is
+  lost (Shishi skull platform, Holamayan cover, 13 bar doors). Next finding 188.
