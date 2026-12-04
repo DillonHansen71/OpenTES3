@@ -31,6 +31,15 @@ profiles (16.7 ms = one 60 fps frame). Rank 4 (OT3-1529, water refraction withou
   1359 underwater wobble `?uwwobble=1` (bake, needs 1273, ~0.05 ms under water; U-series dives); 1350 Dwemer steam
   `?dwsteam=1` (bake, <0.1 ms; s1280 ruin stills); 1233 ground blood `?blooddecals=1` (bake, 24 quads, one draw; s1280
   combat on/off); 1651 blizzard wrap-around `?blizzardwrap=1` (bake, 0 ms; s1280 `solstheim-moesring-blizzard` walking on/off).
+- **Eighth look call (pass 213), OT3-1672 interior shadows off on low:** `look-OT3-1672.diff`, page only (no bake): the
+  low tier writes `[Shadows] enable indoor shadows = false` (vanilla's shadowless interiors; indoors only actors cast,
+  from a fixed direction, and low's one map covers 7 m), mid/high unchanged, `?indoorshadow=0|1` overrides on any tier.
+  Saves est. 0.2-0.4 ms per interior frame on low. Unlike the seven, applying it changes low's default. Test
+  `indoorshadows.test.ts` (3 fail before, pass after). Stack (pass 213): 18 diffs apply rc 0 in order (1672 last, after K1)
+  on `83fc5b52b`: 19 files, 185 tests 175 pass/0 fail/10 skip, tsc 0, Lua 4385/0. On `3c5b71cde` and `ea7b75085` the
+  stack already breaks before 1672 (rank3-aa-checks on edgeaa after OT3-1300 d120f037c; rank2-all on play/index.html
+  after the ripple/telemetry commits): the older diffs need a refresh, 1672 applies alone on `ea7b75085`. Proof after
+  yes: batch item 33 on `&tier=low`.
 - **Already applied, no approval needed (hotfix 11, proven by the next bake/sweep):** OT3-1220 friends' blood (5ad255233;
   21b579166 also needs a peer build), OT3-1202 blood on the body (67a3b7e3a, 0a347df90), OT3-1649 counters (WebGPU
   `pipelinesNew=`/`pipelineMs=` fefecc928; WebGL2 `programsNew=`/`linkMs=` fc382d15f; read with `compile-stalls.py`).
