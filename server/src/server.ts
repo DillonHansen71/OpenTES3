@@ -1866,6 +1866,7 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   // character whose story globals (the script's) agree with a fighter's (scriptorders.ts).
   // Finding 188: a story script's calming of a shared actor is the reporter's view (worldstate.ts privateAiOrder).
   world.orderScriptStory = (script) => contentTable.scriptStoryGlobals.has(script.toLowerCase());
+  world.orderScriptCombat = (script) => contentTable.combatScripts.has(script.toLowerCase()); // finding 189
   world.orderStoryConflict = (p, cellKey, refKey, script) => {
     const globals = contentTable.scriptStoryGlobals.get(script.toLowerCase());
     if (!globals) return undefined;

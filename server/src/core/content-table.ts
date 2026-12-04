@@ -351,6 +351,10 @@ export class ContentTable {
   /** OT3-902: client-run script id -> the story globals it reads or writes (as actorStoryGlobals,
    *  by script), lowercased; empty with no table. */
   scriptStoryGlobals = new Map<string, Set<string>>();
+  /** Finding 189: client-run scripts whose analysis.refWrites include startcombat, lowercased
+   *  (vivecArenaScript, artoriaScript). Their Fight raise on a shared actor is carried by the
+   *  StartCombat's per-player fork instead. Empty with no table. */
+  combatScripts: ReadonlySet<string> = new Set();
   /** OT3-292: actor record id -> the globals an OnDeath-reading local script attached to it
    *  writes (script-classes.json analysis.onDeath / globalsWritten / attachedTo). */
   onDeathGlobals = new Map<string, Set<string>>();
@@ -419,6 +423,7 @@ export class ContentTable {
     const census = new Map<string, CensusClass>();
     const actorGlobals = new Map<string, Set<string>>();
     const scriptGlobals = new Map<string, Set<string>>();
+    const combats = new Set<string>(); // finding 189
     const local = new Set<string>();
     const carriers = new Map<string, Set<string>>();
     const storyScripts = new Set<string>();
@@ -440,6 +445,7 @@ export class ContentTable {
       const rw = row?.analysis?.refWrites;
       if (Array.isArray(rw) && rw.some((w) => typeof w === 'string' && MOVE_OPS.has(w.toLowerCase()))) moves.add(id.toLowerCase());
       if (run === 'world' || run === 'client' || run === 'both') out[run].push(id.toLowerCase());
+      if (run === 'client' && Array.isArray(rw) && rw.some((w) => typeof w === 'string' && w.toLowerCase() === 'startcombat')) combats.add(id.toLowerCase());
       if (run === 'client') {
         const mine: string[] = [];
         for (const list of [row?.analysis?.globalsRead, row?.analysis?.globalsWritten]) {
@@ -496,6 +502,7 @@ export class ContentTable {
     this.storyGlobalScripts = storyScripts;
     this.scriptClasses = out.world.length + out.client.length + out.both.length > 0 ? out : undefined;
     this.moveScripts = this.scriptClasses ? moves : undefined;
+    this.combatScripts = this.scriptClasses ? combats : new Set();
     this.localScripts = local;
     this.scriptCarriers = carriers;
     for (const g of worldWritten) story.delete(g);

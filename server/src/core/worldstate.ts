@@ -1967,6 +1967,8 @@ export class WorldState {
   /** OT3-902 (server.ts): `p`'s story disagrees with a fighter of the shared actor (scriptorders.ts). */
   /** Finding 188 (server.ts): does this client-run script read a story global (scriptStoryGlobals)? */
   orderScriptStory?: (script: string) => boolean;
+  /** Finding 189 (server.ts): does this client-run script also send StartCombat (combatScripts)? */
+  orderScriptCombat?: (script: string) => boolean;
   /** Finding 188: refKey -> player id -> the Fight / Alarm that player's own story set on the SHARED
    *  actor (scriptorders.ts 'private'). Their client sees these; everyone else sees the holder's. */
   private readonly privateAi = new Map<string, Map<number, Record<string, number>>>();
@@ -1980,7 +1982,16 @@ export class WorldState {
   privateAiOrder(p: Player, cellKey: string, ref: ObjRef, setting: string, value: number, script: string): boolean {
     const refKey = ref.key;
     if (setting !== 'fight' && setting !== 'alarm') return false;
-    if (p.system === true || this.orderScriptStory?.(script) !== true) return false;
+    if (p.system === true) return false;
+    // Finding 189 (OT3-1675): a Fight RAISE from a client script that also sends StartCombat
+    // (vivecArenaScript's SetFight 100 before StartCombat Player) is carried by that StartCombat's
+    // per-player fork (OT3-358). On the shared actor it would turn it on every avatar: dropped.
+    // A raise with no StartCombat in its script (vampire clans at 110) stays the shared order.
+    if (setting === 'fight' && value > (this.sharedAi.get(refKey)?.fight ?? 30) && value >= 70
+      && this.orderScriptCombat?.(script) === true && this.privateAi.get(refKey)?.get(p.id)?.fight === undefined) {
+      return true;
+    }
+    if (this.orderScriptStory?.(script) !== true) return false;
     const shared = this.sharedAi.get(refKey)?.[setting];
     if (shared === undefined) return false; // no holder beat seen yet: the shared order, as before
     const views = this.privateAi.get(refKey);

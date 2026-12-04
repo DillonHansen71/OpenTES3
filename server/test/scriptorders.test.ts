@@ -734,6 +734,53 @@ test('wired: finding 188 a duel\'s SetAlarm 0 / SetFight 0 on a shared guard is 
   assert.equal((metrics.scriptOrders.get({ kind: 'aisetting', result: 'private' }) ?? 0) >= 5, true);
 });
 
+// Finding 189 (OT3-1675): vivecArenaScript sends SetFight 100 then StartCombat Player on Trebonius (a
+// shared actor until the StartCombat forks him). The raise reached the SHARED actor, who then attacked
+// every avatar. A Fight raise from a script that also sends StartCombat is now dropped (the fork
+// carries the hostility); a raise from a script with no StartCombat (vampire clans) is forwarded as before.
+test('wired: finding 189 a StartCombat script\'s SetFight raise on a shared actor is dropped; a raise with no StartCombat is forwarded', async (t) => {
+  const dir = tmpDir('f189-', t);
+  writeFileSync(join(dir, 'script-classes.json'), JSON.stringify({
+    vivecarenascript: { run: 'client', why: ['story-global'], attachedTo: ['common_ring_01_arena'], analysis: { globalsRead: ['ArenaFight'], refWrites: ['positioncell', 'setfight', 'startcombat'] } },
+    vampire_aundae: { run: 'client', why: ['story-global'], attachedTo: ['aleri duro'], analysis: { globalsRead: ['VA_VampHunter'], refWrites: ['additem', 'addspell', 'setfight'] } },
+  }));
+  const prev = process.env.OMW_PHASE_TABLES;
+  process.env.OMW_PHASE_TABLES = dir;
+  let server: Awaited<ReturnType<typeof startServer>>;
+  try {
+    server = await startServer({
+      requireGameData: false, dataDir: tmpDataDir(), port: 0, host: '127.0.0.1',
+      configOverride: { server: { password: PEER_PASS }, limits: { maxConnsPerIp: 16 }, sharing: { scriptClasses: true } },
+    });
+  } finally {
+    if (prev === undefined) delete process.env.OMW_PHASE_TABLES; else process.env.OMW_PHASE_TABLES = prev;
+  }
+  t.after(() => server.close());
+  const peer = await TestClient.simPeer(server.port, PEER_PASS);
+  t.after(() => peer.close());
+  peer.sendCellChange('0,0', 0, 0, 0);
+  const grant = await peer.waitEvent('ActorAuthorityGrant');
+  const epoch = (grant.value as { epoch?: number }).epoch ?? 0;
+  const c = await TestClient.connect(server.port);
+  c.playerId = (await c.joinAsNew('Avis')).playerId;
+  t.after(() => c.close());
+  await c.waitEvent('JournalSync');
+  c.sendCellChange('0,0', 0, 0, 0);
+  await c.waitEvent('PlayerCellChange', (v) => (v as { cellKey?: string }).cellKey === '0,0');
+  const pause = (ms = 200) => new Promise((r) => setTimeout(r, ms));
+  peer.sendEvent('ActorDisposition', { ref: WREF, cellKey: '0,0', epoch, ai: { fight: 30, flee: 0, alarm: 0 } });
+  await pause();
+  const orders = () => peer.inbox.events.filter((e) => e.name === 'ScriptOrder' && (e.value as { kind: string }).kind === 'aisetting');
+  const raise = (script: string) => c.sendEvent('ScriptEffect', {
+    ref: WREF, cellKey: '0,0', kind: 'aisetting', args: { op: 'set', setting: 'fight', value: 100, order: true }, script });
+  raise('vivecArenaScript');
+  await pause();
+  assert.equal(orders().length, 0, 'the arena\'s Fight 100 never reaches the shared actor');
+  raise('Vampire_Aundae');
+  await pause();
+  assert.equal(orders().length, 1, 'a raise from a script with no StartCombat is the shared order, as before');
+});
+
 test('ScriptOrders: finding 188 an absolute Fight/Alarm order the privateAi hook keeps is never forwarded; a dialogue line is', async () => {
   const kept: string[] = [];
   const r = rig({ extra: { privateAi: (_p, _c, _r, setting, value, script) => { kept.push(`${script}:${setting}=${value}`); return true; } } });

@@ -28,4 +28,10 @@
   artoriaScript), keep the raise per criminal through the OT3-504 per-avatar hostility on the peer (engine change).
   (c) Order the arena's SetFight after its StartCombat's fork (queue a raise on a phase-relevant actor until the
   fork decision), so it routes to the copy.
-- **Status:** open, logged pass 139. No code change.
+- **Status:** fixed (OT3-1675), option (a) by the coordinator. `content-table.ts combatScripts` (client-run scripts
+  whose `analysis.refWrites` has `startcombat`: vivecArenaScript, artoriaScript) and `worldstate.ts privateAiOrder`
+  drop a Fight raise (>= 70, above the shared value) from such a script on a shared, unforked actor (logged
+  `world.script_order` with `private: fight`); a variant-routed order is untouched. Raises from scripts with no
+  StartCombat (Vampire_* at VA_VampHunter 110, mertaScript) stay the shared order: accepted, the clans are hostile
+  by default. No table change. Proof: `scriptorders.test.ts` "finding 189" fails before, passes after; scenario
+  s1597 (unrun). Server only, no rebake.
