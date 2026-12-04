@@ -951,6 +951,29 @@ async function launchClient(name, mpPort, extraParams = '', opts = {}) {
       if (r.exceptionDetails) throw new Error(`eval(${expr}): ` + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
       return r.result.value;
     };
+    // OT3-1065: an evaluate with a HARD bound. bsend's 300 s is generous on purpose (a booting
+    // page is late, not lost), but a wait must end at its own deadline. On expiry the tab is
+    // killed at the CDP level (terminateExecution is served off the main thread; closeTarget
+    // drops the renderer) so the hung client stops eating a core, and the error is tagged
+    // mainThreadBlocked for waitFor.
+    const HARD_EVAL_SLACK_MS = 15_000;
+    const evalBounded = (expr, ms) => {
+      let timer;
+      const t0 = Date.now();
+      const expiry = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          bsend('Runtime.terminateExecution', {}, sessionId).catch(() => {});
+          bsend('Target.closeTarget', { targetId: t.targetId }).catch(() => {});
+          const err = new Error(`[${name}] eval(${String(expr).slice(0, 80)}): no answer in ${ms} ms (main thread blocked); tab killed`);
+          err.mainThreadBlocked = true; err.waitedMs = Date.now() - t0;
+          reject(err);
+        }, ms);
+      });
+      const p = handle.eval(expr);
+      p.catch(() => {});
+      return Promise.race([p, expiry]).finally(() => clearTimeout(timer));
+    };
+    handle.evalBounded = evalBounded;
     // OT3-442: a raw CDP call on this client's page (Emulation.setCPUThrottlingRate, ...).
     handle.cdp = (method, params = {}) => bsend(method, params, sessionId);
     // OT3-1029 (round 10): the BROWSER target's CDP (Tracing.start/end, IO.read: the domains that
@@ -1302,15 +1325,25 @@ async function launchClient(name, mpPort, extraParams = '', opts = {}) {
       // blamed the condition — s30's bot-c looked hung on "state === Joined" while its own
       // log showed it had reached Joined a minute earlier. Keep the last error and say so.
       let lastErr = null, evalOk = false, hrefAt = 0, href = '';
+      // OT3-1065 (hotfix 13 boot hang): the deadline was only checked BETWEEN polls, and one
+      // poll is a Runtime.evaluate that a busy main thread (a tab at 100% CPU in boot) never
+      // answers until bsend's 300 s CDP timeout -- then the catch's location.href eval waited
+      // another 300 s. A 420 s Joined wait sat 9+ min with nothing said. Every poll is now
+      // raced against what is left of the deadline (HARD_EVAL_SLACK_MS grace), and a poll that
+      // outlives it fails the wait at once and kills the tab at the CDP level.
+      const bounded = (e) => evalBounded(e, Math.max(1_000, deadline - Date.now()) + HARD_EVAL_SLACK_MS);
       while (Date.now() < deadline) {
-        try { if (await handle.eval(expr)) return; evalOk = true; lastErr = null; }
+        try { if (await bounded(expr)) return; evalOk = true; lastErr = null; }
         catch (e) {
           lastErr = e;
+          if (e && e.mainThreadBlocked) throw new Error(`[${name}] timeout (${timeoutMs}ms) waiting for: ${what}`
+            + `\n--- THE PAGE'S MAIN THREAD IS BLOCKED: one evaluate went unanswered for ${e.waitedMs} ms; the tab was killed (Runtime.terminateExecution + Target.closeTarget) ---`
+            + `\n--- last logs ---\n${handle.logTail()}`);
           // OT3-774: Chrome's own error page (the play server did not answer) never recovers by
           // itself: say so now instead of waiting out a 420 s join timeout.
           if (Date.now() - hrefAt >= 2_000) {
             hrefAt = Date.now();
-            href = String(await handle.eval('location.href').catch(() => ''));
+            href = String(await bounded('location.href').catch(() => ''));
             const bad = errorPageOf(href);
             if (bad) throw new Error(`[${name}] the page never loaded: ${bad} (play server :${PLAY_PORT} unreachable? ${await httpProblem(`http://127.0.0.1:${PLAY_PORT}/index.html`, 3_000) ?? 'it answers now'}) while waiting for: ${what}`);
           }
