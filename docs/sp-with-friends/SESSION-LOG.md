@@ -1292,3 +1292,15 @@ No new product finding; two scenario defects fixed, one flake left as a lead.
   scriptClasses still off, finding 184), `sim.state` off->starting at boot, and the deploy gate's own probes
   (`conn.auth_failed` register of an existing account, `auth.sso_failed` unknown_provider).
 - No new finding. Next finding 186.
+
+## Pass 135 (2026-12-04): the endgame with friends (citadels, the Heart with two friends, Azura, the cure, Vivec)
+
+- Read EndGame, LorkhanHeart, DagothDoorDetector, AzuraEnd (Tribunal's adds `A1_SleepersAwake 50`), ringAzuraScript,
+  DagothUrCreature1/2, Dagoth_doors, DagothTaunt_1-7 and Divayth Fyr's potion result against fresh tables.
+- **One friend strikes the Heart:** the other's quest does not end. HeartDestroyed is a story global; the heart's
+  re-entry Disable is per character (a human toggle in a peer-held cell is refused, OT3-166; the peer's copy is
+  dropped, peerClientLocals "drop"). Blight cloud, the seven ash vampires, dagoth_ur_2, Azura's spirit and ring are
+  phase refs at c3_destroydagoth:20/50. Dagoth_doors (world, Rotate/SetAngle) is relayed as a pose. No defect.
+- **Divayth Fyr's cure:** covered by 109 and 134 (the Casts on the player are bonuses on top of RemoveSpell). No defect.
+- **Found 186 (low, open):** EndGame's PlayGroup Death1 on Akulakhan and the bridge is never kept per character; a
+  relog brings both back whole. Sotha Sil's lever-doors checked for the same shape: consistent after a relog.
