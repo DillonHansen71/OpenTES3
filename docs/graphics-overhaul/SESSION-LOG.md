@@ -2515,3 +2515,10 @@ fell through as ms per window, not per crossing); it now reads plain ms and divi
 synthetic 400-line log: state p50 512 / p90 747 for 200-800 ms per crossing, as generated.
 New note `demo-path.md`: the ?nomw demo gets the same tier defaults and Group C switches; retail-keyed data is a
 no-op on its assets and its own `_n` maps beat the generator; nothing errors, no ticket.
+
+## 2026-12-04: research pass 226 (first boot on low-end hardware)
+
+New `first-boot.md`: page load to the Seyda Neen dock from the 2026-12-01 live telemetry. Cold new character holds
+277 MB before the engine starts (~3m40s at 10 Mbit/s); the prison-ship boot chunk set is stale (pf=0 reads, ~4.5 s);
+the dock/census office freezes 1-3 s on actor .kf/skeleton reads. Wasm compile is fine (instantiateStreaming).
+Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets OT3-1683, OT3-1684, OT3-1685.
