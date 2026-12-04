@@ -25,4 +25,5 @@
   the pose it actually finds (the skull works again, the cover opens at dawn). Retail: shishi_door, holamayancover,
   bardoor, movetriolith (+ cosmetic float/signrotate swing timers, and unplaced test scripts).
 - **Proof:** `server/test/menuwaits.test.ts` synthetic + retail checks; 2 fail before, 6/6 after; menuwaits +
-  questscan + quests 84/84; tsc clean. Needs a peer rebuild (phase tables). Not proven in the harness.
+  questscan + quests 84/84; tsc clean. Needs a peer rebuild (phase tables). Scenario s1595 (skull, relog, skull
+  again; plan test s1595plan 3/3) is written, unrun: its first sweep is the proof.
