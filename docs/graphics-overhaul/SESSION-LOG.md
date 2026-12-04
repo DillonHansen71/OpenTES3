@@ -2372,6 +2372,33 @@ Audit of every effect that reaches a puppet, against 035b41b31 (player puppets o
   depth clear). FV1: the OT3-1185 fix (`fe7cd01d8`/`3196e860d`) never reached OpenTES3 although the ticket says
   Awaiting Bake/Sweep -> OT3-1662 (high, child of OT3-1065). FV2 post-effects check after it lands; FV3/FV4 = FP3/FP2.
 
+## Pass 204 (2026-12-04): OT3-1185 ported, and the stranded-work audit
+(Written in pass 208 from the commits; pass 204-206 had no log entry.)
+- OT3-1185/OT3-1662 (pass 203's FV1): `fe7cd01d8`/`3196e860d` ported to OpenTES3 as `d3330b62e`. The first-person arms
+  and weapon draw in the front 1% of the depth range (objects.vert, both trees: a `viewmodelDepth` uniform set on the
+  first-person root, standard and reverse-Z), so a wall no longer cuts the blade. `[Camera] web viewmodel depth`
+  (default on), page `?vmdepth=0|1` for the A/B; s990 gains OT3-1185 (28 boots). Needs the engine rebake + WGSL regen.
+- `stranded-work-audit.md` (`48895b094` on OpenTES3, `9b1775dd0` on its branch): ot3-int-gfx's 54 commits never
+  reached OpenTES3; 46 tickets in Awaiting Bake/Sweep, and OT3-1414 (Shipped), have code only there; OT3-331/332/335/1265
+  are superseded.
+- The seven graphics diffs that no longer applied cleanly were fuzz-refreshed; the old copies kept as `*.pre204`.
+
+## Pass 205 (2026-12-04): the Group C graphics batch landed
+- Ten commits, `02728dfef`..`4a7fb77cc` on OpenTES3 (`4a7fb77cc^..2a3e83b72` on the int line): OT3-1187 (no shadow pass
+  without a direct sun), OT3-1175 (sky/direct sun split), OT3-1192 (SSAO, `?ssao=1`), OT3-1157 (generated normal and
+  gloss maps), OT3-1181/1290/1299 (materials.yaml), OT3-1199 and the PBR-lite group, OT3-1186 (aerial haze), OT3-1115/1186
+  (god rays, high tier), OT3-1306/1315/1335/1356/1147 (water), then the landing fix-up `4a7fb77cc`: PBR-lite's sun gets
+  OT3-1175's sky split, and the new tests use srcMatch/srcNoMatch so failures stay small. Left for their own tickets:
+  OT3-1269's day cap, the glow block before OT3-1271, eyeadapt in CMakeLists (landed in pass 207 with OT3-1110).
+- All off by default or tier-gated; needs the engine rebake and the WGSL bake.
+
+## Pass 206 (2026-12-04): fuzzy-diff review and the stack check
+- `952c56004` (`01807850c` on its branch): the seven fuzz-refreshed diffs reviewed hunk by hunk against their pre204
+  copies: no misplaced hunk; the only difference is the srcMatch rename. `APPROVE-PATCHES.md` updated.
+- Stack check on `4a7fb77cc`: 17 diffs apply, server 172/0/10, tsc 0, Lua 4374/0.
+- Nine more stranded ot3-int-gfx tickets added to `stranded-work-audit.md`: OT3-1194/1326/1171/1269/1188/1312 via
+  `rank6-parity.diff`, OT3-1110 steps 2-4 (landed in pass 207), OT3-1185 (ported in pass 204), OT3-1170 on ot3-fan-land1.
+
 ## Pass 207 (2026-12-04): OT3-1110 steps 2-4 landed; hotfix 13 bookkeeping
 - OT3-1110 steps 2-4 landed on OpenTES3 as `1bd7910d8` (from int-gfx `27391b74b`): the float scene on WebGPU too, the
   filmic curve (PBR Neutral, toe off) with the sun/ambient exposure, eye adaptation (`shaders/eyeadapt.omwfx`, both
