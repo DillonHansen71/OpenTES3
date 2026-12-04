@@ -23,3 +23,4 @@
   kill are still marked. With `killEffectCheck = off` no deaths are kept, so there is no cause (as before).
 - **Proof:** `server/test/killeffects.test.ts` "finding 190" fails before the fix and passes after it. Server
   only, so it needs a peer image (no engine rebake).
+- **Harness scenario (written, unrun):** `s1598-guildmaster-kill-two-ranks-unflagged.mjs`: Fighters Guild PC rank 7 (faction: seam), A kills Sjoring Hard-Heart in Vivec, Guild of Fighters by own blows; the rank rises by exactly 2 and no `quest.faction_implausible` names A. Plan test `server/test/s1598plan.test.ts` (verdicts + the retail sjoringScript lines and ref cell).
