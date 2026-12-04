@@ -12,3 +12,4 @@
   at most N within 120 s (at most 4 pending per player); the bucket still pays it. Retail scan: the Bittercup is the
   only script over the 15-point signal (all eight attributes at 20). Test `server/test/bittercup192.test.ts`
   (fails before). Needs a peer (tier2) rebuild for the table; no engine rebake.
+- **Harness scenario (written, unrun):** `s1600-bittercup-drink-unflagged.mjs`: in Ald Redaynia, Tower, activate:artifact_bittercup_01 + bot:msgbox:0 (drink); exactly one attribute +20; no `state.implausible_gain` stat_raise/attr_no_level names A. Needs a peer with the stat-raise-refs table. Plan test `server/test/s1600plan.test.ts` (verdicts + the cup's ref cell, script and box buttons).
