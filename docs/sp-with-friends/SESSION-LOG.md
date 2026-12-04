@@ -1328,3 +1328,20 @@ No new product finding; two scenario defects fixed, one flake left as a lead.
 - The coordinator chose option (a). A story script's calming SetAlarm/SetFight on a shared actor nobody fights is
   the reporter's private view (scriptorders 'private', worldstate privateAiOrder; holder beats rewritten for them
   only; restore, logout and death end it). Tests in scriptorders.test.ts; scenario s1596 (unrun). Next finding 189.
+
+## Pass 139 (2026-12-04): finding 188's class, the other kinds of order that change a shared actor
+
+Retail client-class scripts were scanned (scan-quests tables plus SCPT text) for each order kind that changes a
+shared actor:
+- **AI packages:** follow/escort to the player are claimed per owner (OT3-118/119, 271). Travel to another exterior
+  cell on a phase-relevant NPC is a moved fact (OT3-357). A same-cell walk on the shared original (lookoutScript
+  walks Fargoth; trackerScript walks Sattir, Grerid and Rolf) is shared by design and waits while another
+  character is talking to the NPC (OT3-357). No new defect.
+- **StartCombat / StopCombat:** StartCombat Player forks a story NPC (OT3-358). StopCombat ends only the reporter's
+  fight and the NPC fights (064). NPC-on-NPC fights are 054/136. No new defect.
+- **Stat orders:** sending them to the shared actor is DECIDED (065). The modifiers are applied once (124/125). A
+  lethal change is the kill path's (OT3-286, never an order). dreamerworkerscript is 037. No new defect.
+- **Enable/Disable:** a human toggle in a peer-held cell is refused (OT3-166), so it is per character. No defect.
+- **AI settings, the raise direction:** found **189 (open, decision)**: a story Fight raise on a shared actor is
+  forwarded, so the actor attacks every avatar. The arena challenge orders SetFight 100 before its StartCombat fork.
+  Next finding 190.
