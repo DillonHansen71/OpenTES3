@@ -1345,3 +1345,13 @@ shared actor:
 - **AI settings, the raise direction:** found **189 (open, decision)**: a story Fight raise on a shared actor is
   forwarded, so the actor attacks every avatar. The arena challenge orders SetFight 100 before its StartCombat fork.
   Next finding 190.
+
+## Pass 140 (2026-12-04): finding 189 fixed; scriptClasses go/no-go checklist
+
+- **Finding 189 (OT3-1675), fixed** in `07d7e0229`: a client script's SetFight raise (>= 70, above the shared value)
+  on a shared, unforked actor is dropped when the script also sends StartCombat (`content-table.ts combatScripts`;
+  vivecArenaScript on Trebonius/Venim/Vatinius/Garding): the StartCombat fork carries the hostility. Unpaired raises
+  (Vampire_* 110) stay shared (accepted). Test in scriptorders.test.ts; scenario s1597 (unrun). Server only.
+- **Readiness review** for the switch after hotfix 13: checklist at the top of `scriptclasses-live.md`. 171-175 and
+  185 are in the hotfix 13 bake (`8093645c3`); 188 (`4f56d9a9a`) and 189 (`07d7e0229`) are not, so the switch waits
+  for the next peer image plus the proof list (s1596/s1597 included). No new defect. Next finding 190.

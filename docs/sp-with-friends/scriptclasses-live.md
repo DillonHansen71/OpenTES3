@@ -1,5 +1,46 @@
 # Decision note: turning `[sharing] scriptClasses` on for live (pass 114, for the maintainer)
 
+## Go/no-go checklist (pass 140, 2026-12-04): the switch after hotfix 13
+
+The hotfix 13 bake started at `8093645c3`. Ancestry checked with `git merge-base --is-ancestor <fix> 8093645c3`.
+
+**Must be in the shipped images** (all server/peer side unless noted):
+
+| finding | fix | commit | in hotfix 13 bake? |
+|---|---|---|---|
+| 171 shrine/altar menu state | OT3-1645 (peer) | `3e19b52a7` | yes |
+| 172 mid-messagebox local | OT3-1646 (client Lua, engine) | `a3d78643c` | yes |
+| 173 menu locals set before box | OT3-1647 (peer) | `359b330b4` | yes |
+| 174 activation watch mid-countdown | OT3-1648 (engine) | `9f5156979` | yes |
+| 175 CellChanged re-arm | OT3-1650 (peer) | `2222b84c8` | yes |
+| 185 stale shared client locals | OT3-1668 (peer) | `cec962ea0` | yes |
+| 188 duel calms palace guards | OT3-1673 (server) | `4f56d9a9a` | **no** |
+| 189 story Fight raise on shared actor | OT3-1675 (server) | `07d7e0229` | **no** |
+| 184 orders dropped with the switch off | the switch itself | - | (cleared by the switch) |
+
+**So: no-go on the hotfix 13 images.** 188 and 189 only bite with the switch on, so hotfix 13 ships fine with it
+off; the switch waits for the next peer image (server only, no engine rebake) built from `07d7e0229` or later.
+
+**Proof before the switch** (on that image, `HARNESS_SCRIPT_CLASSES=1`): every id in
+`~/opentes3-work/scriptclasses-proof.txt` (061's 40 gate scenarios plus finding cases, the OT3-282/291 suite,
+the 184 quest families, s1481-/s1581- ranges, **s1596** (188) and **s1597** (189)), plus s170/s241 through
+`run-fresh-install.sh`. A FAIL that is new against the switch-off run is a no-go; a FLAKY pass is not evidence.
+
+**The config line** (live `config.toml`, `[sharing]` table; both deploy templates already carry it):
+
+```toml
+[sharing]
+scriptClasses = true
+```
+
+The deploy's config check then stops printing its `WARN [sharing] scriptClasses: off` line.
+
+**Rollback:** set `scriptClasses = false` (or delete the line: the server default is off) in
+`/opt/opentes3-mp/data/config.toml` (through `sudo -n`, owner uid 1001, keep the mode) and restart only the
+`opentes3-mp` container. No image change. Locals filed while it was on stay per character and are valid with it off;
+off-mode patches (`peerClientScripts`, `ownLocalScripts`, ...) take over again. Maintainer go-ahead needed for both
+the switch and a rollback (VPS change).
+
 **Status:** recommendation only. Live is not changed; the coordinator asks the maintainer.
 
 ## The facts
