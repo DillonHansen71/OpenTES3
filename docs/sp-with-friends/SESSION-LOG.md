@@ -1283,3 +1283,12 @@ No new product finding; two scenario defects fixed, one flake left as a lead.
   - Note, not filed: Danso's `"ordinator_high fane"->setFight 30 / setDisposition 50` lands on one shared
     ordinator for everyone (vanilla also touches only the first ref); it only lowers hostility, so no player harm.
 - No new finding. Next finding 186.
+
+## Pass 134 (2026-12-04): live log after hotfix 12 (engine c6d9db11e26a, 21:35 UTC)
+
+- Read the live server log (last hour, read-only, event names only). One player session since the restart; no
+  `phase.refused`, `*_refused`, `quest.dropped` or `unexplained_*` events, and no new event names.
+- The five warn lines are all expected: `config.profile_check` (admin.allow, admin.totp, sharing.script_classes:
+  scriptClasses still off, finding 184), `sim.state` off->starting at boot, and the deploy gate's own probes
+  (`conn.auth_failed` register of an existing account, `auth.sso_failed` unknown_provider).
+- No new finding. Next finding 186.
