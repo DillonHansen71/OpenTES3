@@ -410,3 +410,4 @@ the demo split (OT3-1072).
 
 - `audio-web.md` (pass 196): web audio (OpenAL glue, stream pump on the main thread, music StreamFS misses, float32 cache cost, autoplay); AU5 OT3-1657, AU6 OT3-1658 (Backlog).
 - [stranded-work-audit.md](stranded-work-audit.md) -- pass 205: 50 tickets marked done whose code is only on ot3-int-gfx / topic branches (46 to land, 4 superseded).
+- [perf-ot3-1187-shadowskip.md](perf-ot3-1187-shadowskip.md) -- pass 208: the sunless-weather shadow skip saves ~0.3-0.6 ms (low) to ~2-3.6 ms (high) while on, in 34.8% of exterior weather (cell-weighted; Ascadian Isles 10%, Red Mountain 100%), interiors unaffected (indoor shadows stay on); ~0.06-0.45 ms on average. WebGPU honours it (no cascade pass recorded; arrays stay allocated). Risk: the per-cull dummy StateSet may defeat WebGPU kept draws -> OT3-1670 (P2).
