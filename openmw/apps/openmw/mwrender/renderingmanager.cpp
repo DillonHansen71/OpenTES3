@@ -909,7 +909,7 @@ namespace MWRender
                 ++mUwFramesUnder;
 #ifdef __EMSCRIPTEN__
             if (mViewer->getFrameStamp()->getFrameNumber() % 4 == 0)
-                EM_ASM({ globalThis.__omwUw = { frame : $0, uw : $1, far : $2 }; }, static_cast<double>(mUwFrames),
+                EM_ASM({ globalThis.__omwUw = ({ frame : $0, uw : $1, far : $2 }); }, static_cast<double>(mUwFrames),
                     static_cast<double>(mUwFramesUnder), static_cast<double>(effectiveFar(mViewDistance, mUnderwaterFarCap, mNearClip)));
 #endif
         }
