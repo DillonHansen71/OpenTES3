@@ -18,6 +18,7 @@
 - **Proof:** `server/test/museumsale193.test.ts` (three 30k sales back to back: no inventory_gold, nothing held --
   fails before; resale within the hour and gold with nothing leaving are noted as before; retail scan). Needs a
   peer (tier2) rebuild for the table; no engine rebake.
+- **Harness scenario (written, unrun):** `s1601-museum-two-artifacts-unflagged.mjs`: in the Museum of Artifacts, Goldbrand and Chrysamere (give: seam) sold by their result lines on Torasa Aram 20 s apart; +60,000 gold, no `inventory_gold` and no `state.inventory_held` for A. Plan test `server/test/s1601plan.test.ts` (verdicts + Torasa's cell and the dialogue-sales prices).
 - **Audited, no defect:** item stacks (no retail AddItem of >= 9,000 of one item; the Dwemer scrap and merchant
   stock are trade/container credits), breadth (no result adds >= 250 new ids), the active-spell magnitude budget
   (retail ids are priced at a nominal 50 per effect, so Icarian Flight's 1000 Jump costs 50; 8 x 50 = 400 per add,
