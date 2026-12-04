@@ -2447,3 +2447,23 @@ Audit of every effect that reaches a puppet, against 035b41b31 (player puppets o
   Row 19 of DECISIONS-PENDING and the TD2 note say so and give the test (retail screenshot vs s990
   `?todlinear=0/1` at 6:30 and 19:30, Seyda Neen, Clear). Recommendation unchanged: no. Knob is `?todlinear`,
   not `?skylinear`. Notes only; no bake, no sweep, no stack-check.
+
+## 2026-12-04: research pass 218 (standing agent, branch of gfx1065-12042209): hotfix 13 graphics item 45 prepared
+
+Prepared, not run (a hotfix 13 bake was running). Item 45 measures hotfix 13's Group C default -- OT3-1175 (weather
+light) + OT3-1187 (sun shadow pass skipped under a sunless sky) -- and OT3-1670's fix (ae0b3bded: one reused
+placeholder StateSet while shadows are off, so WebGPU's kept draws stay kept). s989 at noon, both renderers in one run:
+
+- 45-clear: Clear (control, must match hotfix 12's 989base); 45-ovc: Overcast, default (pass skipped);
+  45-ovc-wx0: Overcast with ?wxlight=0 (pass kept, the pre-1187 cost). MEASURE_AB_WEATHER_S=120.
+- Needs drafts/s989-weather-knob.diff in the pinned sweep worktree (harness only, no rebake): MEASURE_AB_WEATHER
+  (clear default, any look-ab WEATHER name), __omwGlPerf captured on WebGL2, one "S989_WX" line per view
+  (p50, p95, draws, keepMiss, keptDraws). gfx-batch.sh refuses item 45 without it.
+- Reader `gfx-batch-read.mjs 45`: OT3-1187 PROVEN when Overcast default beats ?wxlight=0 on frame p50 and draws, per
+  renderer; OT3-1670 PROVEN when WebGPU keepMiss under Overcast is within +10% (or +20) of Clear's, FIX MISSING if it
+  balloons. Fixture case added (gfx-batch-read-fixture.sh); bash -n, node --check, fixture: 0 reader errors.
+
+Run, after the hotfix 13 proof, on an idle machine (~1.3 h):
+
+    git -C <hotfix13 sweep worktree> apply $PWD/docs/graphics-overhaul/drafts/s989-weather-knob.diff
+    GFX_SWEEP_WT=<hotfix13 sweep worktree> GFX_ENGINE_TAG=morrowind:test GFX_PEER_TAG=openmw-mp:tier2 bash ~/opentes3-work/gfx-batch.sh 45-clear 45-ovc 45-ovc-wx0; node ~/opentes3-work/gfx-batch-read.mjs 45
