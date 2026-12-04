@@ -20,3 +20,4 @@
 - **Proof:** `server/test/abilityraise191.test.ts` (both orders explained; Luck +30 beside a vampire ability and a
   plain spell still noted). Fails before (the export and the behaviour). Other observe-mode checks swept in pass 142:
   see SESSION-LOG.
+- **Harness scenario (written, unrun):** `s1599-vampire-onset-raises-unflagged.mjs`: in Arrille's Tradehouse, StartScript Vampire_Aundae_PC (mwscript: seam for the three days); base Strength rises past 15; after the 10 s ability window no `state.implausible_gain` stat_raise/attr_no_level names A. Plan test `server/test/s1599plan.test.ts` (verdicts + the onset's AddSpell lines, both abilities).
