@@ -47,7 +47,7 @@ that WebGPU honours it.
   interiors with indoor shadows off, which the live defaults never do; OT3-1187 makes it the normal outdoor state in
   35% of weather. If keeping breaks, the WebGPU frame could lose more (the keep path is worth several ms on the
   street view, `perf-webgpu-bindresources-same-graph.md`) than the skip saves.
-- Fix (small, engine C++, rebake): build the dummy StateSet once (a member, rebuilt only when the shadow map count
+- Fix (FIXED in 83fc5b52b, pass 211): build the dummy StateSet once (a member, rebuilt only when the shadow map count
   changes) and push the same object every cull. Upstream OpenMW has the same per-cull allocation; nothing visual
   changes. Filed as OT3-1670 (Backlog, P2).
 - Proof: in the s989 Overcast pair, compare `keptDraws`/`keepMiss` with and without `?wxlight=0` on WebGPU.

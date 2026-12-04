@@ -2414,3 +2414,14 @@ Audit of every effect that reaches a puppet, against 035b41b31 (player puppets o
 - Proof list for hotfix 13 written to `~/opentes3-work/hotfix13-graphics-proof.txt`: s990 with
   MEASURE_LOOK_TICKETS=1175,1192,1157,1199,1216,1186,1186-dusk,1186-dawn,1115,1306,1335,1110, s1280 interiors, and a
   default-look sweep (every ticket above is off by default, so the default look must not move).
+
+## Pass 211 (2026-12-04): OT3-1670 fixed (one reused dummy StateSet while shadows are off)
+
+- 83fc5b52b: `MWShadowTechnique::cull` no longer builds a new `osg::StateSet` and `osg::Uniform`s every frame while
+  shadows are off (OT3-1187's sunless skip, indoor shadows off). It pushes one member, `_disabledDummyStateSet`,
+  built lazily and rebuilt only when the base unit, the map count or the fallback texture changes. Same bindings,
+  so no visual change; WebGPU's kept draws (OT3-1029, keyed by StateSet identity) no longer see a new object per frame.
+- Tests: `server/test/shadowdummystate.test.ts` (fails before, passes after); syn-hooks ok with and without
+  `-DOMW_TEST_HOOKS` on the .cpp and .hpp; Lua runner 4384 passed, RUNNER COMPLETE; stack-check on 83fc5b52b: all 17
+  diffs apply with no drift (no `.preNNN` needed), 172 pass / 0 fail / 10 skipped, tsc rc 0, stack-check rc 0.
+- Proof waits for the next bake: s989 Overcast pair on WebGPU, `keepMiss` must not rise with the skip on.
