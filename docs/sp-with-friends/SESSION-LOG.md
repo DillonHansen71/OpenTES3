@@ -1390,3 +1390,13 @@ Scanned every SCPT and INFO result in the three ESMs for player stat, level, spe
   museum (15 x 30,000, plus 27,500/24,000/21,000). **Found and fixed 193 (OT3-1686)**: dialogue-sales.json + core/dialoguesales.ts.
 - No defect: item stacks (no retail grant near 9,000), breadth (no grant near 250 ids), the active-spell magnitude
   budget (retail effects priced at a nominal 50: Icarian Flight costs 50). Next finding 194.
+
+## Pass 145 (2026-12-04): giving things to friends
+
+- Quest items and reward artifacts: binding.ts refuses to trade them, drop them, or put them in a shared row (by
+  design, OT3-178/445). Scanned the 375 bound ids for scripts that need them dropped, planted or held in a world
+  container: none. Brallion's ring (TG_SS_GreedySlaver) is stolen, not planted. The Totem of Claw and Fang goes into
+  the character's own chest copy, which is allowed. No defect.
+- Soul gems and wear/charge: per-stack states move with the trade (economy fix 3). Player-made records are replayed
+  to every viewer (recordschema.ts). Nothing new.
+- **Found and fixed 194 (OT3-1687):** moveStolen multiplied the stolen marks across owners. Next finding 195.
