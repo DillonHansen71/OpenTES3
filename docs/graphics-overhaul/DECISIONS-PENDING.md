@@ -29,6 +29,12 @@ One engine bake (fresh WGSL) plus one peer build carries every "yes" below.
 | 20 | OT3-1450 pair sky band | nothing (WebGL2/WebGPU pair bar) | removes wall-clock sky drift false fails | (a) hides sky bugs | **(b) report sky and ground apart** | s1010-s1013 pairs; `renderer-pair-sky-band-decision.md` |
 | 21 | OT3-1178 mid/high interior actor shadows | off (vanilla) or aimed from the dominant lamp | off: mid -0.5..-1.1, high -0.5..-1.2 ms A750 (-1.5..-3 iGPU) per interior frame; aim needs code | aim = new code + look | **off** (my call: vanilla look, aim = new code; the note leaves mid/high open) | s1280 balmora-mages, vivec-waistworks `?noshadow=1` vs default |
 
+**How every proof below runs (pass 236, from `3915c325a`/CLAUDE.md Sweeps):** proofs on GPU images use
+`HARNESS_LANES=1` (two lanes on the Arc hung a hotfix 13 boot 9+ min, `hotfix13-boot-hang.md`); 2 lanes only with
+`HARNESS_BOOT_STAGGER` on, and that is unmeasured, so not proof evidence. A boot that blocks the main thread now fails
+in deadline + 15 s with "main thread is blocked" (`dc9fd7522`); bisect a one-lane boot hang with s1602 and the item's
+off flag as `BISECT_QUERY`. The A/B pairs below (flag off vs on) run in that one lane, one after the other.
+
 Order for one sitting: 1-9 (one yes/no), 17, 21, 18-20, then the opt-in looks 10-16. Sources: `APPROVE-PATCHES.md`,
 `look-calls.md`, `perf-indoor-shadows.md`, `renderer-pair-sky-band-decision.md`, `memory-budget.md`.
 

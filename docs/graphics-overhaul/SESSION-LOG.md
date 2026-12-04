@@ -2522,3 +2522,26 @@ New `first-boot.md`: page load to the Seyda Neen dock from the 2026-12-01 live t
 277 MB before the engine starts (~3m40s at 10 Mbit/s); the prison-ship boot chunk set is stale (pf=0 reads, ~4.5 s);
 the dock/census office freezes 1-3 s on actor .kf/skeleton reads. Wasm compile is fine (instantiateStreaming).
 Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets OT3-1683, OT3-1684, OT3-1685.
+
+## Passes 230-235 (2026-12-04): hotfix 13 boot hang, harness bounds and lanes (bookkeeping, pass 236)
+
+- **230, OT3-1683 boot-set stamp** (`4a34c17e9`): `index.html`'s `__omwNewGame` chunk list carries a bootset-stamp
+  (archive directory hashes); `server/test/bootsetstale.test.ts` fails on a stale stamp or a missing prison-ship
+  chunk (skips without `play/`); recorder `s1683-record-bootset.mjs` (boot + 60 s on the ship + dock); procedure in
+  `first-boot.md`.
+- **231, hotfix13-boot-hang triage** (`53efac8fe`, `8b9547f13`): read-only, which hotfix-13 changes run before Joined,
+  ranked suspects with the page query that disables each; webshadowfit has no loop (suspect 3 downgraded).
+- **232, s1602 boot bisect** (`ed5ee4a92`): one retail client at Seyda Neen with `BISECT_QUERY`, bounded 5 s polls
+  of the loading screen, `__omwBoot` marks and GL link counters, one `[bisect]` verdict line. Driver untracked at
+  `~/opentes3-work/bin/boot-bisect.sh`.
+- **233, harness waitFor hang bound** (`b602df2be` on the fan branch, `dc9fd7522` on OpenTES3): `evalBounded` races
+  every poll against the deadline + 15 s, then terminates and closes the target; waitFor throws "main thread is
+  blocked" with the log tail instead of sitting 9+ min silent. Test `harness-hangbound.test.ts`.
+- **234, hotfix13-boot-hang verdict** (`42ec84731`): GPU contention between lanes, not a code fault (1 lane: s1551
+  joined ~17 s; 2 lanes on the Arc: a client hung 9+ min). One-tab players unaffected; two tabs unmeasured.
+- **235, cross-lane boot stagger + lane rule** (`3915c325a`): `HARNESS_BOOT_STAGGER` (auto = on for GPU multi-lane
+  runs), one shared lock dir, `withBootLock` from launch to Joined, stale holders broken after 10 min; test
+  `harness-bootstagger.test.ts`. CLAUDE.md Sweeps: GPU proof and gate runs use 1 lane, or 2 only with the stagger
+  (unmeasured).
+- **236**: INDEX.md status box split hotfix 13 / hotfix 14; DECISIONS-PENDING.md "proof after a yes" now says every
+  GPU proof runs `HARNESS_LANES=1`.
