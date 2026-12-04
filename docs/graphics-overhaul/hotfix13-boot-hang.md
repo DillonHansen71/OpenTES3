@@ -5,6 +5,52 @@ Symptom: images `morrowind:h8093645c` / `openmw-mp:h8093645c` (OpenTES3 `8093645
 the same lane join in 17 s. Range read: `git log 16cdd7c51..8093645c3 -- openmw/ play/ wasm-build/webgpu`.
 No code was run; this is a reading of the diff.
 
+## Verdict (coordinator, 2026-12-04): GPU contention between lanes, not a code fault
+
+On **one** harness lane the hotfix 13 images boot normally: s1551's two clients joined in about
+17 s each. On **two** lanes (up to about 6 resident Chrome contexts on the one Arc A750 through
+ANGLE gl-egl on Mesa iris) a client hung at boot for 9+ min at 100% CPU. Inside a lane the
+harness already boots one client at a time (`bootQueue` in `mp-harness.mjs`), but the lanes are
+separate containers and know nothing of each other, so two lanes can boot at once while other
+contexts render. Hotfix 13 made it worse by adding boot shader variants (the viewmodel-depth
+uniform and branch on every objects program, suspect 2 below): more programs to compile and link
+in the boot window, on a GPU driver that other contexts are also using. The suspects list below
+stays as the bisect order if a one-lane hang ever shows up; none of them is needed to explain
+this one.
+
+**Players.** One tab on one GPU is the normal case and is unaffected: it is the one-lane
+situation, which joins in about 17 s. Two tabs of the game on one machine (two characters, or a
+reload in a second tab while the first still runs) put two contexts on one GPU. The harness case
+is worse (up to 6 contexts, software-throttled containers, a CPU-capped lane), so a two-tab
+player should see a slower boot, not a 9-minute hang. This has not been measured. It is worth one
+manual check on an integrated GPU (the second tab's time to Joined while the first sits in
+game). If that is slow, the fix is to warm or cache shader programs (parallel compile through
+`KHR_parallel_shader_compile`, fewer boot variants), not a harness change. Browsers also
+throttle background tabs, which helps here.
+
+**Harness.** CLAUDE.md says "2 lanes at most until the first GPU sweep measures more". This
+evidence says 2 is already too many for some images. Recommendation:
+- **Proof and gate runs on GPU images with a heavy boot shader set: `HARNESS_LANES=1`.** The gate
+  already runs one lane; hotfix-style proof runs should too.
+- **Triage sweeps with 2 lanes: stagger the boots across lanes.** Only one client in the whole
+  run boots at a time, and it holds the turn until Joined (or until it fails). Scenarios still run
+  in parallel once their clients are up, so the cost is a few tens of seconds per scenario, not
+  half the throughput. Draft (not applied):
+  `~/opentes3-work/gfx-diffs-combined/harness-stagger.diff`.
+  - `run-harness.sh`: `HARNESS_BOOT_STAGGER` (default `auto`, which turns it on when there is
+    more than one lane and they render on a GPU; `1` forces it, `0` turns it off). It mounts one
+    `mktemp -d` host directory into every lane as `/bootlock` and sets `HARNESS_BOOT_LOCK`.
+  - `mp-harness.mjs`: `withBootLock` wraps the existing `bootQueue` launch. The lock is an atomic
+    `mkdir` on the shared mount, released in a `finally`. A holder older than
+    `HARNESS_BOOT_LOCK_STALE_MS` (default 600 s, which is longer than the capped join timeout) is
+    broken, so a killed lane cannot wedge the others.
+  - Static test `server/test/harness-bootstagger.test.ts` (it skips when `wasm-build/` or `ci/`
+    is absent). It passes on the patched tree.
+  - With dc9fd7522 (a bounded `waitFor`), a boot that still hangs fails within its deadline and
+    releases the lock, instead of holding it for 9+ min.
+- Update the CLAUDE.md lane rule once this is measured: "GPU lanes: 1 for proofs; 2 only with
+  the boot stagger".
+
 ## First finding: most of the batch is OFF at boot
 
 These new paths do not run on a default boot, so they are unlikely causes unless the scenario's
