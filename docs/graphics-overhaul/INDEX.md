@@ -1,5 +1,7 @@
 # Graphics overhaul (OT3-1065): ranked list of tickets
 
+**Maintainer decisions, one page: [`DECISIONS-PENDING.md`](DECISIONS-PENDING.md) (read this first).**
+
 ## Status at a glance (2026-12-04, pass 207, hotfix 13)
 
 - **Applied on OpenTES3 for hotfix 13 (graphics-related, all awaiting the engine rebake + bake/sweep):** the Group C

@@ -1,5 +1,7 @@
 # Graphics overhaul: summary for the maintainer (December 2026, passes 42-139)
 
+**All pending decisions on one page: [`DECISIONS-PENDING.md`](DECISIONS-PENDING.md).**
+
 ## Decide these, in order (pass 190; all 15 diffs stack clean on ca2caef63)
 1. **Apply rank1 + rank2** (perf est. -5.6..-7.5 ms WebGL2; iGPU boot hang, FXC check). No look change. Yes/no.
 2. **Apply rank5 + rank6 + rank6b** (dawn/dusk ease; vanilla fog, lamps, clamps; indoor pool glint). Same bake. Yes/no.

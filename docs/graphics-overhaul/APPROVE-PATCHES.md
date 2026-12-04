@@ -1,5 +1,7 @@
 # Approve the graphics patches (one page, OT3-1065 pass 118, refreshed passes 125 and 132, 2026-12-04)
 
+**All pending decisions on one page: [`DECISIONS-PENDING.md`](DECISIONS-PENDING.md).**
+
 Eight ready patches (pass 130) in `~/opentes3-work/gfx-diffs-combined/` (details: its `README.md`). None is applied. Every engine
 item defaults ON and has a page flag that turns it OFF with no rebuild. Times are est. ms per frame from the 1 Dec A750
 profiles (16.7 ms = one 60 fps frame). Rank 4 (OT3-1529, water refraction without the RTT) has no patch yet.
