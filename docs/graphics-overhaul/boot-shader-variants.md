@@ -69,6 +69,24 @@ any s1280 or player log, on hotfix 12 and hotfix 13 images side by side.
    state set must set the uniform where it now picks the program (`_castingPrograms[func - GL_NEVER]`).
    Measure first with the OT3-1649 counter: if only 2-3 of the 8 are ever linked (OSG links on first
    apply), the saving is smaller. **Filed as OT3-1688 (Backlog).**
+
+   **Measure first (recipe for OT3-1688, one run decides it).** The OT3-1649 counter in
+   `play/index.html` (`window.__omwGlPerf`: `programsNew`, `linkMs`, `linkMaxMs`; the same fields on
+   the `[telemetry]` line) counts every program link in its 5 s window, but it does not say which
+   shader a program is, so it cannot by itself attribute links to `shadowcasting.frag`.
+   - Scenario: **s1602** (`wasm-build/mp-scenarios/s1602-boot-bisect.mjs`), default query
+     (empty `BISECT_QUERY`), `HARNESS_LANES=1 HARNESS_RETRY=0`, on an idle machine. It boots one
+     retail client at Seyda Neen and logs `programsNew`/`linkMs`/`linkMaxMs` every 5 s up to Joined,
+     then stays in an exterior cell with shadow casters (foliage, NPCs in armour).
+   - Read: the sum of `programsNew` from boot to Joined plus the first 30 s in game, and the sum
+     of `linkMs`. Compare with the estimate above (about 30-38 programs on hotfix 13).
+   - Attribution: add one bounded eval to s1602 (harness-side, no engine change) that wraps
+     `WebGL2RenderingContext.prototype.linkProgram` before boot and counts linked programs whose
+     attached fragment source (`getAttachedShaders` + `getShaderSource`) contains the
+     shadowcasting `alphaFunc` marker, with their link ms. That gives N of 8 directly.
+   - Decide: if N >= 4 or their summed `linkMs` is over 10% of the boot `linkMs`, do OT3-1688.
+     If N <= 2 (OSG links on first apply, and only `GL_ALWAYS`/`GL_GREATER` casters appear), drop
+     it to Backlog-low and spend the effort on `KHR_parallel_shader_compile` (item 2).
 2. **Use `KHR_parallel_shader_compile`** (already proposed in `webgl2-program-link-stalls.md`): link all
    programs of a loading-screen frame, then poll `COMPLETION_STATUS_KHR` before asking for `LINK_STATUS`.
    The biggest win, and the real fix for the contended case, but it is an OSG patch, not a define change.

@@ -12,9 +12,13 @@ On **one** harness lane the hotfix 13 images boot normally: s1551's two clients 
 ANGLE gl-egl on Mesa iris) a client hung at boot for 9+ min at 100% CPU. Inside a lane the
 harness already boots one client at a time (`bootQueue` in `mp-harness.mjs`), but the lanes are
 separate containers and know nothing of each other, so two lanes can boot at once while other
-contexts render. Hotfix 13 made it worse by adding boot shader variants (the viewmodel-depth
-uniform and branch on every objects program, suspect 2 below): more programs to compile and link
-in the boot window, on a GPU driver that other contexts are also using. The suspects list below
+contexts render. Hotfix 13 made it worse, but not by adding programs: per
+[`boot-shader-variants.md`](boot-shader-variants.md) it adds **0** boot programs on default
+settings (0-3 only with glowing enchanted gear, from the glowMap slot). `weatherLight` and
+`pbrLite` are global defines (they change the text of every lit program, not the count) and
+`viewmodelDepth` is a uniform. What grew is the size: each lit program (objects, terrain,
+groundcover) is about 15-25% larger, so each link takes longer, on a GPU driver that other
+contexts are also using. The suspects list below
 stays as the bisect order if a one-lane hang ever shows up; none of them is needed to explain
 this one.
 
@@ -72,10 +76,13 @@ URL turns them on (check the lane's page query first):
 
 ## Ranked suspects among what IS on at default boot
 
-1. **Bigger shader permutation set compiled at the first frames** (stall, not a busy-wait). The
-   new global define `weatherLight` (2b09ab81b, renderingmanager.cpp:289) and the new `glowMap`
-   slot (3c5b71cde OT3-1170, shadervisitor.cpp:291-293, objects.frag:50/305, objects.vert:33)
-   add program variants. objects/terrain/water.frag and fog.glsl all grew. With several
+1. **Larger lit programs linked at the first frames** (stall, not a busy-wait). Corrected
+   2026-12-04 by `boot-shader-variants.md`: the new global define `weatherLight` (2b09ab81b,
+   renderingmanager.cpp:289) is applied to every program alike, so it makes each lit program
+   larger but adds no variant. Only the new `glowMap` slot (3c5b71cde OT3-1170,
+   shadervisitor.cpp:291-293, objects.frag:50/305, objects.vert:33) adds variants, 0-3 and only
+   for glowing enchanted gear. objects/terrain/water.frag and fog.glsl all grew (about 15-25% per
+   lit program), so each link is longer; the program count is the same. With several
    ANGLE contexts on one Mesa iris device, ANGLE `gl-egl` compiles and links on its own thread,
    and the client's first-frame `getProgramParameter(LINK_STATUS)` blocks. If many links queue at
    once, they can starve one context for minutes. This fits "some clients fine, some stuck".
