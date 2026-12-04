@@ -6,7 +6,9 @@ Reads server.log* (JSON lines, {ts, msg:'client.log', text}); never writes; prin
 account, IP or cell. Only windows with crossN > 0 count. Buckets per renderer + adapter class + tier:
   share of crossMs spent in NIF parse (crossNif), textures (crossTex), physics/navmesh (crossPhys),
   the rest (crossMs - nif - tex - phys); crossSfs is the StreamFS wait INSIDE those phases (a share of
-  them, not a fifth slice). crossState is 'n:ms' (joined cell change -> WorldCellState applied).
+  them, not a fifth slice). crossState is a plain integer: the window's delta of total ms from a joined
+  cell change to that cell's WorldCellState applied (play/index.html omwCrossTelemetry, d('sms')); the
+  count is not printed, so per crossing it is estimated as crossState / crossN.
   ms/crossing p50/p90 is per window (crossMs / crossN), the closest per-crossing figure 5 s deltas give.
 Decision rule for OT3-1677/1678/1679: cell-crossing-hitches.md "Which of X2-X5 first".
 """
@@ -19,9 +21,9 @@ field, num, adapter_class, files, pct = _cs.field, _cs.num, _cs.adapter_class, _
 PH = ('Nif', 'Tex', 'Phys', 'Sfs')
 
 def state_ms(v):
-    if not v or v == '-': return None, None
-    n, _, ms = v.partition(':')
-    return (num(n), num(ms)) if ms else (None, num(n))
+    # plain integer ms (window delta); None when absent
+    if not v or v == '-': return None
+    return num(v)
 
 def main(argv):
     hrs = None
@@ -48,9 +50,9 @@ def main(argv):
             b = B[key]; b['win'] += 1; b['n'] += n; b['ms'] += ms; b['per'].append(ms / n)
             for k in PH: b[k] += num(field(t, 'cross' + k)) or 0
             if (num(field(t, 'worstFrameMs')) or 0) >= 1000: b['big'] += 1
-            sn, sm = state_ms(field(t, 'crossState'))
+            sm = state_ms(field(t, 'crossState'))
             if sm is not None:
-                b['stN'] += sn or 1; b['stMs'].append(sm / (sn or 1))
+                b['stN'] += n; b['stMs'].append(sm / n)
     tot = defaultdict(float); allper, allst = [], []
     print("# crossing summary (windows with crossN>0, hidden skipped); shares are of crossMs; sfs is inside the phases")
     rows = sorted(B.items(), key=lambda kv: -kv[1]['n'])

@@ -90,8 +90,9 @@ ms per crossing, then the pick below:
    fixes the post-crossing door/loot pop), whatever 2-4 picked.
 
 Read it per adapter class and tier too: if one bucket (say `webgl2 intel low`) flips the pick, build for the bucket
-holding most crossings. Caveat: `deploy/mp-health.py` (line 213) sums `crossState` with `(\d+)\b`, which on the
-`n:ms` form reads the count, not the ms, so its "server cell state total ... ms" is a count; use crossing-stalls.py.
+holding most crossings. `crossState` on the telemetry line is a plain integer, the window's ms delta (the page
+splits objects.lua's `n:ms` and prints only `d('sms')`), so `deploy/mp-health.py`'s sum is ms and correct;
+crossing-stalls.py divides it by `crossN` for the per-crossing figure.
 
 ## Proof
 

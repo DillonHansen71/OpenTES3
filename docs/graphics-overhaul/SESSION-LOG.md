@@ -2504,5 +2504,14 @@ Added `tools/crossing-stalls.py` (read-only, stdlib, reuses compile-stalls.py he
 per renderer/adapter class/tier, prints phase shares of crossMs (nif/tex/phys/rest, sfs inside them), ms/crossing
 p50/p90, worst>=1s share and crossState p90, then the pick. Tested on a synthetic 400-line log (no session/IP leaks).
 Decision rule written into `cell-crossing-hitches.md`: p90 < 250 ms none; sfs >= 40% -> OT3-1677; nif+tex-sfs >= 40%
--> OT3-1679; else the larger; crossState p90 >= 500 ms -> OT3-1678 in parallel. Found: mp-health.py's crossState sum
-reads the count from `n:ms`, not the ms.
+-> OT3-1679; else the larger; crossState p90 >= 500 ms -> OT3-1678 in parallel.
+
+## Pass 223 (2026-12-04): crossState correction, demo path
+
+Correction to pass 222: the telemetry `crossState=` is a plain integer (the window's ms delta; `play/index.html`
+omwCrossTelemetry prints `d('sms')` after splitting objects.lua's `n:ms`), so `deploy/mp-health.py` was right; the
+bug note is removed from `cell-crossing-hitches.md`. `tools/crossing-stalls.py` had assumed `n:ms` (a plain value
+fell through as ms per window, not per crossing); it now reads plain ms and divides by `crossN`. Rerun on a
+synthetic 400-line log: state p50 512 / p90 747 for 200-800 ms per crossing, as generated.
+New note `demo-path.md`: the ?nomw demo gets the same tier defaults and Group C switches; retail-keyed data is a
+no-op on its assets and its own `_n` maps beat the generator; nothing errors, no ticket.
