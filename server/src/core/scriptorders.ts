@@ -75,6 +75,13 @@
 //     (ashvampire: each ash vampire a character killed weakens THEIR Dagoth Ur, core/deathweakens.ts)
 //     is dropped ('server_computed'): the weakening comes from the character's facts, not a copy of
 //     the script that any witness of a vampire's death might run.
+//   - Finding 188 (OT3-1673): a CALMING SetAlarm / SetFight (an absolute value below the shared
+//     actor's) from a script that reads a story global, on a shared actor nobody is fighting, is
+//     the reporter's own view of that actor, not a change of it ('private'): Tribunal's
+//     karrodfightstopScript / helsethScript calm the King's guards and Helseth for the duellist
+//     (karrodFightStart is theirs); a friend in the throne room is still reported, Helseth keeps
+//     his Alarm for everyone, and the view ends with the duellist's session. worldstate.ts
+//     privateAiOrder keeps it and rewrites the holder's Fight/Alarm beats for that one player.
 
 import { msg } from '../l10n';
 import { serverLine } from './chat';
@@ -151,7 +158,7 @@ export type OrderResult =
   | 'forwarded' | 'peer' | 'unknown' | 'out_of_reach' | 'no_holder' | 'own_holder' | 'absent_in_phase'
   | 'target' | 'bounds' | 'duplicate' | 'idempotent' | 'rate' | 'follower_owned' | 'follower_cap'
   | 'escort_forked' | 'escort_already' | 'escort_capped' | 'escort_refused' | 'escort_ended' | 'fork_refused'
-  | 'relocated' | 'deferred' | 'story_mismatch' | 'server_computed' | 'mod_applied';
+  | 'relocated' | 'deferred' | 'story_mismatch' | 'server_computed' | 'mod_applied' | 'private';
 
 /** OT3-902: the order kinds that change the ordered actor's own condition. */
 export const SELF_KINDS = new Set(['stat', 'spell', 'aisetting', 'resurrect', 'werewolf']);
@@ -211,6 +218,9 @@ export interface ScriptOrderDeps {
   /** OT3-900: is what this script does to other actors the server's to compute (ashvampire's
    *  weakening of Dagoth Ur: core/deathweakens.ts)? Its orders are then dropped ('server_computed'). */
   serverComputed?(script: string): boolean;
+  /** Finding 188: keep an absolute Fight / Alarm order as `p`'s own view of the shared actor
+   *  (worldstate.ts privateAiOrder). True = kept there, never forwarded. */
+  privateAi?(p: Player, cellKey: string, ref: ObjRef, setting: string, value: number, script: string): boolean;
   /** Finding 054: `p`'s script ordered actor `refKey` to fight the actor of record `target`. */
   orderedFight?(p: Player, refKey: string, target: string): void;
 }
@@ -309,6 +319,14 @@ export class ScriptOrders {
     if (SELF_KINDS.has(kind) && vphase === undefined && o.script !== undefined) {
       const c = this.deps.storyConflict?.(player, cellKey, ref.key, o.script);
       if (c) return drop('story_mismatch', { global: c.global, fighter: c.fighter });
+    }
+    // Finding 188: a story script's calming of a shared actor is the reporter's view of it. Before
+    // the repeat checks: each character's identical calming is their own.
+    if (kind === 'aisetting' && args.op === 'set' && vphase === undefined && o.script !== undefined
+      && !o.script.startsWith('@dialogue:') && typeof args.setting === 'string' && typeof args.value === 'number'
+      && this.deps.privateAi?.(player, cellKey, ref, args.setting, args.value, o.script) === true) {
+      log('info', 'world.script_order', { from: player.name, kind, cellKey, key: ref.key, script: o.script, private: String(args.setting) });
+      return this.count(kind, 'private');
     }
     if (kind === 'ai') {
       const pkg = args.package;

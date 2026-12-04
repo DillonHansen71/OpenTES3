@@ -648,3 +648,99 @@ test('ScriptOrders: OT3-1665 (finding 183) SadriFight arming Golena Sadri on a p
   assert.equal(sent[0]!.body.kind, 'arm');
   assert.deepEqual(sent[0]!.body.args, { item: 'ebony arrow_sadri', count: 50 });
 });
+
+// Finding 188 (OT3-1063): Tribunal's karrodfightstopScript (on the King's guards) and helsethScript
+// calm the throne room for the duellist (SetAlarm 0 / SetFight 0, gated on karrodFightStart, a story
+// global). With scriptClasses on, the order reached the SHARED guard: a friend stealing in the room
+// went unreported, Helseth kept Alarm 0 for the world, and an unfinished duel never restored it.
+test('wired: finding 188 a duel\'s SetAlarm 0 / SetFight 0 on a shared guard is the duellist\'s view only; restore and logout end it', async (t) => {
+  const dir = tmpDir('f188-', t);
+  writeFileSync(join(dir, 'script-classes.json'), JSON.stringify({
+    karrodfightstopscript: { run: 'client', why: ['story-global'], attachedTo: ['royal guard_tienius'], analysis: { globalsRead: ['karrodFightStart', 'KarrodBeaten'] } },
+  }));
+  const prev = process.env.OMW_PHASE_TABLES;
+  process.env.OMW_PHASE_TABLES = dir;
+  let server: Awaited<ReturnType<typeof startServer>>;
+  try {
+    server = await startServer({
+      requireGameData: false, dataDir: tmpDataDir(), port: 0, host: '127.0.0.1',
+      configOverride: { server: { password: PEER_PASS }, limits: { maxConnsPerIp: 16 }, sharing: { scriptClasses: true } },
+    });
+  } finally {
+    if (prev === undefined) delete process.env.OMW_PHASE_TABLES; else process.env.OMW_PHASE_TABLES = prev;
+  }
+  t.after(() => server.close());
+  const peer = await TestClient.simPeer(server.port, PEER_PASS);
+  t.after(() => peer.close());
+  peer.sendCellChange('0,0', 0, 0, 0);
+  const grant = await peer.waitEvent('ActorAuthorityGrant');
+  const epoch = (grant.value as { epoch?: number }).epoch ?? 0;
+  const join2 = async (name: string) => {
+    const c = await TestClient.connect(server.port);
+    c.playerId = (await c.joinAsNew(name)).playerId;
+    await c.waitEvent('JournalSync');
+    c.sendCellChange('0,0', 0, 0, 0);
+    await c.waitEvent('PlayerCellChange', (v) => (v as { cellKey?: string }).cellKey === '0,0');
+    return c;
+  };
+  const a = await join2('Avis');
+  t.after(() => a.close());
+  const b = await join2('Brannoc');
+  t.after(() => b.close());
+  const pause = (ms = 200) => new Promise((r) => setTimeout(r, ms));
+  const beat = (fight: number, alarm: number) => peer.sendEvent('ActorDisposition', { ref: WREF, cellKey: '0,0', epoch, ai: { fight, flee: 0, alarm } });
+  const lastAi = (c: TestClient) => {
+    const d = c.inbox.events.filter((e) => e.name === 'ActorDisposition' && (e.value as { ai?: unknown }).ai !== undefined);
+    return (d[d.length - 1]?.value as { ai?: Record<string, number> } | undefined)?.ai;
+  };
+  const set = (c: TestClient, setting: string, value: number) => c.sendEvent('ScriptEffect', {
+    ref: WREF, cellKey: '0,0', kind: 'aisetting', args: { op: 'set', setting, value, order: true }, script: 'karrodfightstopScript' });
+  const orders = () => peer.inbox.events.filter((e) => e.name === 'ScriptOrder' && (e.value as { kind: string }).kind === 'aisetting');
+
+  beat(40, 100); // the guard's record values, as the holder reports them
+  await pause();
+  assert.equal(lastAi(b)?.alarm, 100);
+  // A's duel starts: the guard's script calms it on A's client.
+  set(a, 'alarm', 0);
+  set(a, 'fight', 0);
+  await pause();
+  assert.equal(orders().length, 0, 'the calming never reaches the shared guard on the holder');
+  assert.deepEqual({ ...lastAi(a) }, { fight: 0 }, 'A is told: the guard is calm for A');
+  assert.equal(lastAi(b)?.alarm, 100, 'B was told nothing new: the guard still reports B');
+  // The holder's next beat: B sees the shared values, A keeps their calm guard.
+  beat(40, 90);
+  await pause();
+  assert.deepEqual({ ...lastAi(b) }, { fight: 40, flee: 0, alarm: 90 }, 'B sees the shared guard');
+  assert.deepEqual({ ...lastAi(a) }, { fight: 0, flee: 0, alarm: 0 }, 'A sees their duel\'s calm guard under the holder\'s beat');
+  // The duel ends (KarrodBeaten): the script's own restore ends A's view, nothing reaches the shared guard.
+  set(a, 'fight', 40);
+  set(a, 'alarm', 90);
+  await pause();
+  assert.equal(orders().length, 0, 'a restore to the shared value is not a shared change');
+  assert.deepEqual({ ...lastAi(a) }, { alarm: 90 });
+  beat(40, 100);
+  await pause();
+  assert.equal(lastAi(a)?.alarm, 100, 'after the restore A follows the shared guard again');
+  // An unfinished duel: A calms the guard and logs out; nothing of it outlives the session.
+  set(a, 'alarm', 0);
+  await pause();
+  assert.equal(lastAi(a)?.alarm, 0);
+  a.close();
+  await pause(400);
+  assert.equal(orders().length, 0);
+  beat(30, 100);
+  await pause();
+  assert.equal(lastAi(b)?.alarm, 100);
+  assert.equal((metrics.scriptOrders.get({ kind: 'aisetting', result: 'private' }) ?? 0) >= 5, true);
+});
+
+test('ScriptOrders: finding 188 an absolute Fight/Alarm order the privateAi hook keeps is never forwarded; a dialogue line is', async () => {
+  const kept: string[] = [];
+  const r = rig({ extra: { privateAi: (_p, _c, _r, setting, value, script) => { kept.push(`${script}:${setting}=${value}`); return true; } } });
+  const a = r.add(7, 'Avis');
+  assert.equal(await r.orders.handle(a, o('aisetting', { op: 'set', setting: 'alarm', value: 0 }, REF, 'karrodfightstopScript')), 'private');
+  assert.equal(await r.orders.handle(a, o('aisetting', { op: 'mod', setting: 'fight', value: 10 }, REF, 'karrodfightstopScript')), 'forwarded');
+  assert.equal(await r.orders.handle(a, o('aisetting', { op: 'set', setting: 'fight', value: 0 }, REF, '@dialogue:x')), 'forwarded');
+  assert.deepEqual(kept, ['karrodfightstopScript:alarm=0']);
+  assert.equal(r.toPeer().length, 2);
+});

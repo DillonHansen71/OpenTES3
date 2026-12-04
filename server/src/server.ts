@@ -1864,6 +1864,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   world.talkedToByOther = (refKey, playerId) => quests.heldByOther(refKey, playerId); // OT3-357
   // OT3-902: a client-class script's order on the shared actor's own condition is taken only from a
   // character whose story globals (the script's) agree with a fighter's (scriptorders.ts).
+  // Finding 188: a story script's calming of a shared actor is the reporter's view (worldstate.ts privateAiOrder).
+  world.orderScriptStory = (script) => contentTable.scriptStoryGlobals.has(script.toLowerCase());
   world.orderStoryConflict = (p, cellKey, refKey, script) => {
     const globals = contentTable.scriptStoryGlobals.get(script.toLowerCase());
     if (!globals) return undefined;

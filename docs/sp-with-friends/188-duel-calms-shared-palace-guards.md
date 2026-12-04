@@ -32,4 +32,16 @@
   in a per-viewer overlay instead of on the shared actor (the guards ignore only that character's hits), or (b) a
   restore lease: a calming order from a session that ends without the script's own restore is undone by the server
   (the guards' record values). (b) closes item 3 cheaply; (a) is the real fix for 1 and 2.
-- **Status:** open, logged (pass 137). No code.
+- **Decision:** the coordinator chose (a): the calming stays per player.
+- **Fix (OT3-1673):** `core/scriptorders.ts` hands an absolute `SetAlarm`/`SetFight` order (not a dialogue line, not
+  a fork copy) to `worldstate.ts privateAiOrder` first. When the script reads a story global (scriptStoryGlobals),
+  the value is BELOW the shared actor's (the holder's last ActorDisposition `ai`) and the actor fights nobody, it is
+  kept as the reporter's view (result `private`, never forwarded): the reporter gets `ActorDisposition {ai}` for
+  their copy, and every holder beat for that actor is rewritten with it for that player only (relayActor). Their
+  next order at the shared value (the script's restore after KarrodBeaten) ends it; the view also ends with their
+  session (authorityReleaseEverything) and the actor's death. Raises and in-combat calming stay shared. Covers 1-3:
+  friends see the shared guards (reported), Helseth's Alarm never changes for others, an abandoned duel leaves
+  nothing behind. Server only (no rebake).
+- **Proof:** `server/test/scriptorders.test.ts` "finding 188" (wired + unit) fail before, pass after. Scenario
+  s1596-karrod-duel-calms-only-the-duellist (unrun; tier2 rebuild).
+- **Status:** fixed, Awaiting Bake/Sweep.

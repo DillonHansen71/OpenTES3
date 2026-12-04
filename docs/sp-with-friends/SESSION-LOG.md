@@ -1322,3 +1322,9 @@ No new product finding; two scenario defects fixed, one flake left as a lead.
 - **The temple after her death:** per character (phase ref at 70), and TribEnd's Azura per character. No defect.
 - **Helseth / King's guard:** found **188 (low, open)**: the duel's Alarm 0 / Fight 0 on the shared guards and king.
   Karrod's bribe and duel are 065, 124 and s714. Next finding 189.
+
+## Pass 138 (2026-12-04): finding 188 fixed (OT3-1673)
+
+- The coordinator chose option (a). A story script's calming SetAlarm/SetFight on a shared actor nobody fights is
+  the reporter's private view (scriptorders 'private', worldstate privateAiOrder; holder beats rewritten for them
+  only; restore, logout and death end it). Tests in scriptorders.test.ts; scenario s1596 (unrun). Next finding 189.

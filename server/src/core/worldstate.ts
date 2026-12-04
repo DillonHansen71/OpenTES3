@@ -1956,6 +1956,7 @@ export class WorldState {
     },
     talkedToByOther: (p, refKey) => this.talkedToByOther?.(refKey, p.id) === true,
     storyConflict: (p, cellKey, refKey, script) => this.orderStoryConflict?.(p, cellKey, refKey, script),
+    privateAi: (p, cellKey, ref, setting, value, script) => this.privateAiOrder(p, cellKey, ref, setting, value, script), // finding 188
     serverComputed: (script) => this.orderServerComputed?.(script) === true, // OT3-900
     orderedFight: (p, refKey, target) => this.onOrderedFight?.(refKey, target, p.id), // finding 054
   });
@@ -1964,6 +1965,47 @@ export class WorldState {
   /** OT3-900 (server.ts): a script whose orders on other actors the server computes itself. */
   orderServerComputed?: (script: string) => boolean;
   /** OT3-902 (server.ts): `p`'s story disagrees with a fighter of the shared actor (scriptorders.ts). */
+  /** Finding 188 (server.ts): does this client-run script read a story global (scriptStoryGlobals)? */
+  orderScriptStory?: (script: string) => boolean;
+  /** Finding 188: refKey -> player id -> the Fight / Alarm that player's own story set on the SHARED
+   *  actor (scriptorders.ts 'private'). Their client sees these; everyone else sees the holder's. */
+  private readonly privateAi = new Map<string, Map<number, Record<string, number>>>();
+
+  /** Finding 188: one character's karrodfightstopScript / helsethScript calms the King's guards and
+   *  Helseth (SetAlarm 0, SetFight 0) for THEIR duel. Applied to the shared actors it left friends'
+   *  crimes in the throne room unreported, Helseth at Alarm 0 for the world, and (a duel never
+   *  finished) the guards calm until the peer restarted. A calming (below the shared value, the
+   *  actor fighting nobody) from a story script is kept as the reporter's view; their next order at
+   *  or above the shared value ends it (the script's own restore). True = handled, not forwarded. */
+  privateAiOrder(p: Player, cellKey: string, ref: ObjRef, setting: string, value: number, script: string): boolean {
+    const refKey = ref.key;
+    if (setting !== 'fight' && setting !== 'alarm') return false;
+    if (p.system === true || this.orderScriptStory?.(script) !== true) return false;
+    const shared = this.sharedAi.get(refKey)?.[setting];
+    if (shared === undefined) return false; // no holder beat seen yet: the shared order, as before
+    const views = this.privateAi.get(refKey);
+    const mine = views?.get(p.id);
+    if (value < shared && this.combatOf.get(refKey) === undefined) {
+      const m = this.privateAi.get(refKey) ?? new Map<number, Record<string, number>>();
+      if (m.size >= 64 && !m.has(p.id)) return false;
+      m.set(p.id, { ...m.get(p.id), [setting]: value });
+      this.privateAi.set(refKey, m);
+      this.sendPrivateAi(p, cellKey, ref, { [setting]: value });
+      return true;
+    }
+    if (mine?.[setting] === undefined) return false;
+    delete mine[setting];
+    if (Object.keys(mine).length === 0) views!.delete(p.id);
+    if (views!.size === 0) this.privateAi.delete(refKey);
+    if (value !== shared) return false; // a raise past the shared value: the shared order, as before
+    this.sendPrivateAi(p, cellKey, ref, { [setting]: shared });
+    return true;
+  }
+
+  private sendPrivateAi(p: Player, cellKey: string, ref: ObjRef, ai: Record<string, number>): void {
+    p.peer.sendEvent('ActorDisposition', { ...objRefToJs(ref), cellKey, epoch: 0, ai });
+  }
+
   orderStoryConflict?: (p: Player, cellKey: string, refKey: string, script: string) => { global: string; fighter: string } | undefined;
   /** OT3-900: hands the SHARED actor's ash vampire weakening (core/deathweakens.ts) to the cell's
    *  holder, as a server-made ScriptOrder of kind `weaken` (no `by`: no player issued it), which the
@@ -2164,7 +2206,13 @@ export class WorldState {
     const phased = this.phaseStream.phased(this.phaseStream.judgeCell(tagCell, refKey)); // OT3-1165: or its tag home
     const send = (b: JsLike, a: JsLike | null) => this.roster.interest.hearers(cellKey, (peer) => this.hears(peer, cellKey), (p) => {
       if (p.id === exceptId || !actorStreamed(p) || (phased && !this.refPresentFor(p, tagCell, refKey))) return;
-      const use = alt && alt.to(p) ? a : b;
+      let use = alt && alt.to(p) ? a : b;
+      // Finding 188: their own calming of this actor stays theirs under the holder's beats.
+      const view = name === 'ActorDisposition' ? this.privateAi.get(refKey)?.get(p.id) : undefined;
+      if (view && use !== null && typeof use === 'object' && !Array.isArray(use)) {
+        const ai = (use as Record<string, JsLike>)['ai'];
+        if (ai !== null && typeof ai === 'object' && !Array.isArray(ai)) use = { ...(use as Record<string, JsLike>), ai: { ...(ai as Record<string, JsLike>), ...view } };
+      }
       if (use !== null) p.peer.sendEvent(name, use);
     });
     fanOut(body, (b) => (alt && alt.body !== null ? fanOut(alt.body, (a) => send(b, a)) : send(b, null)));
@@ -2750,6 +2798,8 @@ export class WorldState {
   // foreign holder exists), so after any peer crash the world was unsimulated except where
   // the peer happened to be standing.
   authorityReleaseEverything(playerId: number, cellKey: string | undefined, connected: boolean): void {
+    // Finding 188: a character's private calming of a shared actor ends with their session.
+    for (const [k, m] of this.privateAi) if (m.delete(playerId) && m.size === 0) this.privateAi.delete(k);
     const cells = new Set<string>(this.authority.cellsHeldBy(playerId));
     if (cellKey) for (const c of loadedCells(cellKey)) cells.add(c);
     for (const c of cells) this.authorityLeave(playerId, c, connected);
@@ -4122,6 +4172,7 @@ export class WorldState {
     if (ref.kind === 'net') await this.netHomeHere(cellKey, ref.key);
     // Finding 124: its next life (a spriggan's resurrect, a reset) takes its scripts' changes again.
     this.scriptOrders.forgetActor(ref.key);
+    this.privateAi.delete(ref.key); // finding 188
     const doc = await this.cells.get(cellKey);
     const nowH = absGameHours(this.cells.worldM7().time);
     const deaths = this.deathsOf(doc, nowH);
