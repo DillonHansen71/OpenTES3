@@ -2,7 +2,7 @@
 
 ## LOOK-CALLS brief for the maintainer (pass 190, 2026-12-04): read this first
 
-Seven look diffs are ready (`~/opentes3-work/gfx-diffs-combined/`), each off by default: no query = today's look. Yes/no each.
+Seven look diffs are ready, plus an eighth call (OT3-1672, pass 212) with a one-line page change (`~/opentes3-work/gfx-diffs-combined/`), each off by default: no query = today's look. Yes/no each.
 
 | ticket | diff / what | flag | cost | bake | proof after yes |
 |---|---|---|---|---|---|
@@ -13,6 +13,7 @@ Seven look diffs are ready (`~/opentes3-work/gfx-diffs-combined/`), each off by 
 | OT3-1350 | retail steam on 41 Dwemer stacks | `?dwsteam=1` | <0.1 ms | engine | s1280 ruin stills |
 | OT3-1233 | ground blood: 24 quads, one draw, 1 ray/100 ms | `?blooddecals=1` | est. <0.1 ms | engine | s1280 combat on/off |
 | OT3-1651 | blizzard flakes get rain/snow's wrap box | `?blizzardwrap=1` | 0 ms | engine, applies on 1233 | s1280 `solstheim-moesring-blizzard` walking on/off |
+| OT3-1672 | interior shadows off on low only (vanilla's shadowless interiors; mid/high wait on OT3-1178); note `perf-indoor-shadows.md`, no diff yet (one page line) | `?indoorshadow=0\|1` | saves 0.2-0.4 ms per interior frame on low | page only | batch item 33 on `&tier=low` |
 
 Stack: all 15 diffs (8 patches + these 7) `git apply` rc 0 in order on `ca2caef63` (152 pass/0 fail, tsc 0, Lua 4347/0).
 Already applied, no call needed (hotfix 11, proven by the next bake/sweep): OT3-1220 friends' blood (5ad255233, 21b579166
