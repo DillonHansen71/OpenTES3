@@ -99,7 +99,7 @@ commits and that diff touch the same lines (fogmanager, renderingmanager, clamp.
 | OT3-1269 | Awaiting | 68666a1b3 (+ day cap in the PBR loop, c53802ebd) | no (rank6-parity.diff day cap) | land via rank6-parity.diff, then add the PBR-loop day cap 4a7fb77cc left out (pbr loop in lighting_fragment_impl.glsl) |
 | OT3-1188 | Awaiting | 298b085f9 | no (rank6-parity.diff) | land via rank6-parity.diff; drop 298b085f9 |
 | OT3-1312 | Awaiting | c8162fa71 | summon paths only (notes f694ab05f); engine part in rank6-parity.diff | land via rank6-parity.diff; compare c8162fa71's meshfixes gtest (testmeshfixes.cpp) and carry it if the diff lacks it |
-| OT3-1110 steps 2-4 | Awaiting | 27391b74b | step 1 only (6ee20c692); no eyeadapt.omwfx | land 27391b74b alone (all off by default; engine rebake + WGSL regen, CMakeLists eyeadapt entry). Ticket should not be Awaiting until then |
+| OT3-1110 steps 2-4 | Awaiting | 27391b74b | **yes** (pass 207): landed alone as 1bd7910d8 (float scene on WebGPU, PBR Neutral filmic, eyeadapt.omwfx both copies + CMakeLists), all off by default | not stranded; drop 27391b74b; Awaiting is right (hotfix 13 bake). The interior s990 look and the walk-out wait for OT3-1194 (rank6-parity.diff) |
 | OT3-1185 | Awaiting | fe7cd01d8 | **yes**, ported as d3330b62e | not stranded; drop fe7cd01d8; Awaiting is right (in the next bake) |
 | OT3-1170 | Awaiting | 55348cd78 (also 88147d966 on `ot3-fan-land1`, 3a9f4882e on ot3-fan-gfximpl2) | **no**: no glowMap in objects.frag; ot3-fan-land1 is not merged | land with the ot3-fan-land1 batch (88147d966); until then not Awaiting |
 

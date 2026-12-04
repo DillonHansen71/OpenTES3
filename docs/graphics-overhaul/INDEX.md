@@ -1,13 +1,13 @@
 # Graphics overhaul (OT3-1065): ranked list of tickets
 
-## Status at a glance (2026-12-04, pass 200, hotfix 12)
+## Status at a glance (2026-12-04, pass 207, hotfix 13)
 
-- **Applied on OpenTES3 for hotfix 12 (graphics-related, all awaiting bake/sweep, engine rebake):**
-  OT3-1538 friend and NPC fades/light/paralyze on a watcher's screen (`035b41b31` player puppets, `b756c7363`
-  NPC puppets; scenarios s1545, s1581), OT3-1655 page memory watch judges usedMb + jsMb against tier budgets
-  (`ba3f4fead`), OT3-1649 WebGPU `pipelinesNew=`/`pipelineMs=` counters (`fefecc928`). Earlier and still
-  unproven: OT3-1202/1220 blood contact point and friends' hits (s1580). Proof list:
-  `~/opentes3-work/hotfix12-graphics-proof.txt` (plus the optional s1280 Solstheim poses from pass 188).
+- **Applied on OpenTES3 for hotfix 13 (graphics-related, all awaiting the engine rebake + bake/sweep):** the Group C
+  batch (stranded int-gfx work, pass 205/206), OT3-1110 HDR steps 2-4 (`1bd7910d8`, off by default), OT3-1185
+  first-person fix (`d3330b62e`), OT3-1202/1220 blood (s1580), OT3-1538 fades/light (s1545, s1581), OT3-1649 WebGPU
+  pipeline counters, OT3-1655 page memory watch. Proof list: `~/opentes3-work/hotfix13-graphics-proof.txt`
+  (s990 measured looks, s1280 interiors, a default-look sweep). The interior HDR look waits for OT3-1194
+  (`rank6-parity.diff`).
 - **Waiting on the maintainer:** 8 ready patches plus K34 (low-tier caches) and K1 (unref image), and 7 look
   diffs (one page: `APPROVE-PATCHES.md`; look calls are the tickets named "LOOK CALL:").
 - **Plans only (no diff applied):** OT3-1412 eyeshine (`look-OT3-1412-plan.md`), OT3-1649 part 2, the

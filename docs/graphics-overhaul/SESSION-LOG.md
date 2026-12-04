@@ -2371,3 +2371,19 @@ Audit of every effect that reaches a puppet, against 035b41b31 (player puppets o
 - `first-person-view.md`: WebGL2 and WebGPU behave the same (no depth isolation on either; the bridge never sees a
   depth clear). FV1: the OT3-1185 fix (`fe7cd01d8`/`3196e860d`) never reached OpenTES3 although the ticket says
   Awaiting Bake/Sweep -> OT3-1662 (high, child of OT3-1065). FV2 post-effects check after it lands; FV3/FV4 = FP3/FP2.
+
+## Pass 207 (2026-12-04): OT3-1110 steps 2-4 landed; hotfix 13 bookkeeping
+- OT3-1110 steps 2-4 landed on OpenTES3 as `1bd7910d8` (from int-gfx `27391b74b`): the float scene on WebGPU too, the
+  filmic curve (PBR Neutral, toe off) with the sun/ambient exposure, eye adaptation (`shaders/eyeadapt.omwfx`, both
+  copies, CMakeLists) on both renderers; all off by default, the default look unchanged; the per-tier table is held
+  back for the look call. `stranded-work-audit.md` pass 206 row updated (not stranded any more).
+- Held back: the interior s990 look and the walk-out (exterior to interior and back) wait for OT3-1194, which lands via
+  `rank6-parity.diff` (interior fog parity); judging the HDR look indoors before that measures the wrong fog.
+- `~/opentes3-work/gfx-diffs-combined/rank2-all.diff` and `look-OT3-1359.diff` refreshed onto 1bd7910d8; the previous
+  copies are kept as `*.diff.pre207`.
+- Applied and waiting for the hotfix 13 bake: the Group C batch, OT3-1110 (1bd7910d8), OT3-1185 (d3330b62e),
+  OT3-1202/1220, OT3-1538, OT3-1649, OT3-1655. Still the maintainer's: 8 patches + K34/K1 + 7 look diffs
+  (`APPROVE-PATCHES.md`).
+- Proof list for hotfix 13 written to `~/opentes3-work/hotfix13-graphics-proof.txt`: s990 with
+  MEASURE_LOOK_TICKETS=1175,1192,1157,1199,1216,1186,1186-dusk,1186-dawn,1115,1306,1335,1110, s1280 interiors, and a
+  default-look sweep (every ticket above is off by default, so the default look must not move).
