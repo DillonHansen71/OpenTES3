@@ -146,6 +146,22 @@ Read again on 2026-12-04 (pass 55). Rank 5 has three parts; two already exist in
   judges the s990 pairs (pass 49's table: Clear dusk fog 132,100,84 -> 188,138,115). Offer it beside OT3-1110's
   `?floatscene=1` A/B, since both change the same frames.
 - Test: same test file: midpoint of (157→0) in linear blend gives 115 ± 1 (sRGB), not 78; keys exact.
+- **What vanilla did (pass 217, offline research).** Not provable from what we have: the repo holds no
+  disassembly of Morrowind.exe, the vendored OpenMW tree has no upstream history (`2600f5ba5` is a code-only
+  import) and `weather.cpp` says nothing about the colour blend (its only vanilla notes are about rain and
+  thunder, `:207`, `:242`), and there is no vanilla reference screenshot anywhere in the repo. The ini keys
+  (`Sky Sunrise Color` and so on, `Sunrise Time`/`Sunrise Duration`) define key colours and windows only, not
+  the mixing space. The strong inference is that vanilla mixed in gamma (sRGB) space like OpenMW does today:
+  Morrowind (2002) renders through DirectX 8 fixed function, which has no sRGB texture reads or sRGB
+  framebuffer writes (those arrived with DX9), so the key bytes were fed to `D3DLIGHT8`/fog colour as they
+  are and any CPU blend between them was a plain byte or float lerp. A linearise-mix-delinearise step would
+  have been a deliberate extra for no visible reason on that pipeline. So the earlier line "vanilla mixes in
+  sRGB" is *likely* but *unverified*; TD2 should be judged as a departure from vanilla's probable look.
+- **Practical test if the maintainer wants certainty:** take a retail PC Morrowind screenshot at Seyda Neen,
+  Clear weather, 19:30 and 6:30 (dusk/dawn mid-window), then s990 stills at the same place and hours with
+  `?todlinear=0` and `=1` (the knob needs TD2's diff first). Compare the fog and sky hue at the horizon: the
+  table above predicts 132,100,84 (gamma mix) vs 188,138,115 (linear) for the fog midpoint. s1280 does not
+  vary the hour, so s990 is the right scenario.
 - Risk: it makes every dusk window brighter mid-way, so night arrives later in the window; that is the look call.
 
 ### TD3: fade the sun disc (P3)

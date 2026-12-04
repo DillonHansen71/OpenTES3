@@ -2438,3 +2438,12 @@ Audit of every effect that reaches a puppet, against 035b41b31 (player puppets o
   before. look-OT3-1350: one line changed to keep the head's new `!fix.mHide` in the meshfixes drop filter.
 - `stack-check.sh` on f2f47b525: 17 diffs apply rc 0, 187 tests 177 pass / 0 fail / 10 skip, tsc rc 0, Lua 4389/0,
   rc 0. No bake, no sweep.
+
+## Pass 217 (2026-12-04): TD2, what vanilla did
+
+- Offline sources cannot prove vanilla's sky/fog/ambient blend space: no Morrowind.exe disassembly, no upstream
+  OpenMW history (code-only import), no comment in `weather.cpp`, no vanilla screenshot in the repo.
+- Strong inference: gamma (sRGB) space, since Morrowind is DirectX 8 fixed function with no sRGB support.
+  Row 19 of DECISIONS-PENDING and the TD2 note say so and give the test (retail screenshot vs s990
+  `?todlinear=0/1` at 6:30 and 19:30, Seyda Neen, Clear). Recommendation unchanged: no. Knob is `?todlinear`,
+  not `?skylinear`. Notes only; no bake, no sweep, no stack-check.
