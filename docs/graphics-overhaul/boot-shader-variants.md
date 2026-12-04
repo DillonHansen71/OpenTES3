@@ -43,8 +43,9 @@ about 30-38 programs, the same order.
 
 ## Extra first-load compile time (estimate)
 
-These are estimates from the diff and from typical link times, not measurements. The OT3-1649 WebGL2
-counter (`programsNew=`/`linkMs=` on the `[telemetry]` line, fc382d15f) gives the real number from
+These are estimates from the diff and from typical link times, not measurements. The WebGL2 link
+counter (`programsNew=`/`linkMs=` on the `[telemetry]` line, fc382d15f; committed under OT3-1649, but
+OT3-1649's title is the *WebGPU* pipeline telemetry and prewarm: the WebGL2 counter has no ticket of its own) gives the real number from
 any s1280 or player log, on hotfix 12 and hotfix 13 images side by side.
 
 - Larger text: the lit fragments grow by about 15-25% of their preprocessed size (the 80 weather-light
@@ -67,10 +68,10 @@ any s1280 or player log, on hotfix 12 and hotfix 13 images side by side.
    per fragment on the shadow pass, which is cheap: casters are alpha-tested foliage and armour).
    Saves up to 7 links on the boot path, more than all of hotfix 13 added. Risk: the casting
    state set must set the uniform where it now picks the program (`_castingPrograms[func - GL_NEVER]`).
-   Measure first with the OT3-1649 counter: if only 2-3 of the 8 are ever linked (OSG links on first
+   Measure first with the WebGL2 link counter (fc382d15f, filed under OT3-1649): if only 2-3 of the 8 are ever linked (OSG links on first
    apply), the saving is smaller. **Filed as OT3-1688 (Backlog).**
 
-   **Measure first (recipe for OT3-1688, one run decides it).** The OT3-1649 counter in
+   **Measure first (recipe for OT3-1688, one run decides it).** The WebGL2 link counter (fc382d15f, filed under OT3-1649, a WebGPU ticket) in
    `play/index.html` (`window.__omwGlPerf`: `programsNew`, `linkMs`, `linkMaxMs`; the same fields on
    the `[telemetry]` line) counts every program link in its 5 s window, but it does not say which
    shader a program is, so it cannot by itself attribute links to `shadowcasting.frag`.
@@ -80,7 +81,10 @@ any s1280 or player log, on hotfix 12 and hotfix 13 images side by side.
      then stays in an exterior cell with shadow casters (foliage, NPCs in armour).
    - Read: the sum of `programsNew` from boot to Joined plus the first 30 s in game, and the sum
      of `linkMs`. Compare with the estimate above (about 30-38 programs on hotfix 13).
-   - Attribution: add one bounded eval to s1602 (harness-side, no engine change) that wraps
+   - Attribution (**done, harness-only**: s1602 installs `SHADOWCAST_PROBE` as the tab's new-document
+     script and prints `[bisect] shadowcast links=N of 8 linkMs=X alphaFuncs=...` after the verdict;
+     marker `useDiffuseMapForShadowAlpha`, a uniform only `compatibility/shadowcasting.frag` declares;
+     the alphaFunc value is read from the preprocessed `#if <n> == FUNC_NEVER`): one bounded eval that wraps
      `WebGL2RenderingContext.prototype.linkProgram` before boot and counts linked programs whose
      attached fragment source (`getAttachedShaders` + `getShaderSource`) contains the
      shadowcasting `alphaFunc` marker, with their link ms. That gives N of 8 directly.
