@@ -2425,3 +2425,16 @@ Audit of every effect that reaches a puppet, against 035b41b31 (player puppets o
   `-DOMW_TEST_HOOKS` on the .cpp and .hpp; Lua runner 4384 passed, RUNNER COMPLETE; stack-check on 83fc5b52b: all 17
   diffs apply with no drift (no `.preNNN` needed), 172 pass / 0 fail / 10 skipped, tsc rc 0, stack-check rc 0.
 - Proof waits for the next bake: s989 Overcast pair on WebGPU, `keepMiss` must not rise with the skip on.
+
+## Pass 214 (2026-12-04): stack refreshed onto f2f47b525, rank3 dropped
+
+- Head `f2f47b525` (with the landed Group A/B commits, OT3-1300 and the ripple/telemetry work). The pass-213 stack broke
+  at rank2-all (play/index.html) and rank3-aa-checks (edgeaa.test.ts, edge-aa.mjs, s1068-edge-aa.mjs).
+- rank3-aa-checks dropped as redundant: AA1-AA4 are on the head as aaacef533 (OT3-1283, `FLAT_CHANGE_MAX = 0.04`),
+  686f6bdb5 (OT3-1289), 5337d9aed (OT3-1295), d120f037c (OT3-1300, a superset: also seyda-npc-close and
+  balmora-mages-night). Kept as `rank3-aa-checks.pre214.diff`; removed from `stack-check.sh` ORDER (backup `.bak-p214`).
+- Refreshed with `stack-refresh/refresh214.sh` and reviewed per hunk (old copies `*.pre214.diff`): rank2-all, rank6-parity
+  (one hunk hand-placed: configureFog now passes `mFogViewDistance`), rank6b-iw1: added/removed lines identical to
+  before. look-OT3-1350: one line changed to keep the head's new `!fix.mHide` in the meshfixes drop filter.
+- `stack-check.sh` on f2f47b525: 17 diffs apply rc 0, 187 tests 177 pass / 0 fail / 10 skip, tsc rc 0, Lua 4389/0,
+  rc 0. No bake, no sweep.

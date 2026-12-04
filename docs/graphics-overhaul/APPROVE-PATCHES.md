@@ -40,6 +40,16 @@ profiles (16.7 ms = one 60 fps frame). Rank 4 (OT3-1529, water refraction withou
   stack already breaks before 1672 (rank3-aa-checks on edgeaa after OT3-1300 d120f037c; rank2-all on play/index.html
   after the ripple/telemetry commits): the older diffs need a refresh, 1672 applies alone on `ea7b75085`. Proof after
   yes: batch item 33 on `&tier=low`.
+- **Stack refreshed (pass 214, head `f2f47b525`): 17 diffs, rank3 dropped.** `rank3-aa-checks.diff` is redundant:
+  all four pieces landed on OpenTES3 as their own commits (AA1 aaacef533 OT3-1283 with `FLAT_CHANGE_MAX = 0.04`, the
+  4%-alone option; AA2 686f6bdb5 OT3-1289; AA3 5337d9aed OT3-1295; AA4 d120f037c OT3-1300, which also adds the close-NPC
+  and interior night views rank3 left out). Old copy `rank3-aa-checks.pre214.diff`; it is out of `stack-check.sh`. The
+  OT3-1283 threshold look call now reads: keep the landed 4%-alone line, or switch to >3% AND >12 levels.
+  Refreshed (old copies `*.pre214.diff`): `rank2-all` (fuzz only, +/- lines unchanged), `rank6-parity` (configureFog
+  context moved to `mFogViewDistance`; +/- lines unchanged), `rank6b-iw1` (fuzz only, unchanged), `look-OT3-1350`
+  (one line: the head's meshfixes drop filter gained `!fix.mHide`, so the diff's line is now
+  `... && !fix.mHide && !fix.mAttach`). The rest apply clean. `stack-check.sh` on `f2f47b525`: 17/17 apply rc 0,
+  187 tests 177 pass / 0 fail / 10 skip, tsc rc 0, Lua 4389/0, stack-check rc 0.
 - **Already applied, no approval needed (hotfix 11, proven by the next bake/sweep):** OT3-1220 friends' blood (5ad255233;
   21b579166 also needs a peer build), OT3-1202 blood on the body (67a3b7e3a, 0a347df90), OT3-1649 counters (WebGPU
   `pipelinesNew=`/`pipelineMs=` fefecc928; WebGL2 `programsNew=`/`linkMs=` fc382d15f; read with `compile-stalls.py`).
@@ -51,7 +61,7 @@ profiles (16.7 ms = one 60 fps frame). Rank 4 (OT3-1529, water refraction withou
 |---|---|---|---|---|---|
 | 1 | `rank1-all.diff` | OT3-1503/1514/1513/1506/1502/1510 | smoother frames, same picture: -5.6 to -7.5 ms WebGL2, -4.5 to -6.9 ms WebGPU | engine rebake | none |
 | 2 | `rank2-all.diff` | OT3-1499/1500 | iGPU laptops stop hanging on boot; FXC-broken WGSL cannot ship | engine + peer + fresh WGSL rebake | none |
-| 3 | `rank3-aa-checks.diff` | OT3-1283/1289/1295/1300 | harness only: s1068's edge-AA judge fixed so AA can be signed off | nothing | OT3-1283 threshold |
+| 3 | ~~`rank3-aa-checks.diff`~~ (dropped pass 214: landed as aaacef533/686f6bdb5/5337d9aed/d120f037c) | OT3-1283/1289/1295/1300 | harness only: s1068's edge-AA judge fixed so AA can be signed off | nothing | OT3-1283 threshold (head uses 4% alone) |
 | 4 | `rank5-tod.diff` | OT3-1515 TD1+TD3 | dawn and dusk ease instead of kinking; sun disc fades on a curve | engine rebake | TD2 (linear-light mix) separately |
 | 5 | `rank6-parity.diff` | OT3-1194/1326/1269/1171/1188/1312 | vanilla look back: interior fog, underwater range, lamps, light/particle clamps, self-lit effects | engine + WGSL rebake | none |
 | 6 | `rank6b-iw1.diff` | OT3-1517 | indoor pools: no fake sun glint, 4 nearest lamps reflected | engine + WGSL rebake | none |
