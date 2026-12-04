@@ -15,7 +15,7 @@ One engine bake (fresh WGSL) plus one peer build carries every "yes" below.
 | 6 | `rank7-hidpi-hu1` (OT3-1521) | sharp HUD/text on HiDPI | <0.1 ms A750, ~0.2 ms iGPU, +5 MB | `?nativeui=0` | **yes** | s1285 1440x900 DPR 2 on/off; s989 p50 within +0.1 ms |
 | 7 | `rank10-localmap` (OT3-1526) | same minimap, no crossing hitch | -1..-3 ms on crossing frames | black segment; `?mapdraw=4` | **yes** | s992 draws/segments 1.0 vs 4.0, crop within 2/255 |
 | 8 | K34 `K34-lowtier-caches` (OT3-1654), low only | less memory late in a session | up to ~80 MB JS + 25-60 MB GPU | composite 256 = softer far land on low | **yes, keep 256** | `?tier=low` vs `&lowcache=0` `[mem]` after 10 min + far-land still |
-| 9 | K1 `K1-unref-image` (OT3-1653), GL2 low only | nothing visible | frees CPU image copies after upload (memory-budget.md) | texture re-upload paths; `?unrefimg=0` | **yes** | low-tier `[mem]` A/B, s989 no black textures |
+| 9 | K1 `K1-unref-image` (OT3-1653), GL2 low only | nothing visible | frees decoded image copies after upload: 80-200 MB wasm with S3TC (memory-budget.md) | re-upload/context-loss paths need no CPU copy; only file-backed non-DYNAMIC textures; WebGPU build always keeps copies; `?unrefimg=0` | **yes** | low-tier `[mem]` A/B, s989 no black textures |
 | 10 | look 1237 splash | water splashes | ~0 ms, page only | `?splash=1` opt-in | yes | s1011 on/off |
 | 11 | look 1273 shadow choice | shadow quality in options | 0 while hidden, bake | opt-in | yes | s1280 per choice |
 | 12 | look 1288 lamp reach | lamp radius slider | page only, 1.75x default kept | opt-in | yes | s1280 Balmora night |
@@ -25,9 +25,14 @@ One engine bake (fresh WGSL) plus one peer build carries every "yes" below.
 | 16 | look 1651 blizzard wrap | snow follows you | 0 ms | opt-in | yes | s1280 Moesring blizzard walk |
 | 17 | look 1672 interior shadows off on low | low tier interiors shadowless (vanilla) | -0.2..-0.4 ms per interior frame | **changes low's default**; `?indoorshadow=1` | **yes** | batch item 33 `&tier=low` |
 | 18 | OT3-1283 AA judge threshold | nothing (harness) | landed as 4%-alone (aaacef533) | stricter bar may flake | **keep 4% alone** | `EDGEAA_GATE=1 SCENARIOS=s1068`, 1 lane, no retry |
-| 19 | TD2 linear-light sky mix (OT3-1515) | slightly different dawn/dusk hues | 0 ms, no diff written | moves the look away from vanilla | **no** (vanilla mixes in sRGB) | s990 time-lapse stills if yes |
+| 19 | TD2 linear-light sky mix (OT3-1515) | slightly different dawn/dusk hues | 0 ms, no diff written | moves the look away from vanilla | **no** (today's engine lerps the 8-bit sRGB keys, `weather.cpp:38-46`; linear moves off that look) | s990 time-lapse stills if yes |
 | 20 | OT3-1450 pair sky band | nothing (WebGL2/WebGPU pair bar) | removes wall-clock sky drift false fails | (a) hides sky bugs | **(b) report sky and ground apart** | s1010-s1013 pairs; `renderer-pair-sky-band-decision.md` |
-| 21 | OT3-1178 mid/high interior actor shadows | off (vanilla) or aimed from the dominant lamp | off: -0.5..-1.2 ms interior; aim needs code | aim = new code + look | **off** (matches 1672) | s1280 balmora-mages, vivec-waistworks `?noshadow=1` vs default |
+| 21 | OT3-1178 mid/high interior actor shadows | off (vanilla) or aimed from the dominant lamp | off: mid -0.5..-1.1, high -0.5..-1.2 ms A750 (-1.5..-3 iGPU) per interior frame; aim needs code | aim = new code + look | **off** (my call: vanilla look, aim = new code; the note leaves mid/high open) | s1280 balmora-mages, vivec-waistworks `?noshadow=1` vs default |
 
 Order for one sitting: 1-9 (one yes/no), 17, 21, 18-20, then the opt-in looks 10-16. Sources: `APPROVE-PATCHES.md`,
 `look-calls.md`, `perf-indoor-shadows.md`, `renderer-pair-sky-band-decision.md`, `memory-budget.md`.
+
+Verified pass 216: #20 (b) = the written diff (default `whole`, bands reported, no verdict change; renderer-pair-sky-band-decision.md
+"The options"); #9 vs memory-budget.md K1 row + `K1-unref-image.diff` (`#ifdef OMW_WEBGPU` keeps copies, fileBacked filter);
+#19 vs sky-time-of-day-colour-curves.md + weather.cpp lerp (claim was "vanilla", it is OpenMW's lerp; original engine not checked);
+#21 ms vs perf-indoor-shadows.md table (was one merged range); #21 reasoning: the note recommends off on low only.
