@@ -45,9 +45,8 @@ URL turns them on (check the lane's page query first):
 3. **Shadow cull changes** (6d8b386e0 OT3-1415 `components/sceneutil/webshadowfit.hpp`, called from
    mwshadowtechnique.cpp; ae0b3bded OT3-1670 the reused `_disabledDummyStateSet` in
    `MWShadowTechnique::cull`). The new fit uses a per-view grow-only pow2 size latch. A
-   NaN/inf frustum on the first frames (a camera before the cell loads) could make a pow2 size
-   loop or a huge latch. Check webshadowfit.hpp for a `while (size < r)`-style doubling with no
-   NaN guard. The OT3-1670 placeholder is a single cached StateSet and is harmless on WebGL2.
+   NaN/inf frustum on the first frames could only latch an inf size. Checked: there is no loop. `pow2Ceil` (webshadowfit.hpp:33-37) is a closed form,
+   `pow(2, ceil(log2(v)))`, so at worst it gives a bad shadow frame, not a spin. The OT3-1670 placeholder is a single cached StateSet and is harmless on WebGL2.
    Disable: no shadow-only query. Use `?tier=low` (1 map, 512 distance), or an interior start
    (shadows off indoors) to bisect.
 4. **Water ripple sleep / fixed step** (9514eee18, 29313150f; on by default). `stepsFor`
