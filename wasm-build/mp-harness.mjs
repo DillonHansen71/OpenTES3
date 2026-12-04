@@ -565,6 +565,36 @@ async function saveShaderCapture(handle, logs) {
   if (v) writeFileSync(join(dir, `shaders-${handle.name}.json`), v);
 }
 
+// OT3-1065 (hotfix 13 boot hang): CROSS-LANE BOOT STAGGER. bootQueue below serializes boots
+// inside one lane, but every lane is its own container, so on HARNESS_LANES=2 two (up to ~6
+// resident) Chrome contexts shared the one Arc A750 through ANGLE/Mesa and a client booting its
+// shader set beside another lane's boot sat at 100% CPU for 9+ min; on one lane the same images
+// joined in ~17 s. run-harness.sh mounts one host dir into every lane and sets
+// HARNESS_BOOT_LOCK; a boot holds it from launch to Joined (or failure). mkdir is atomic on
+// the bind mount. A holder older than HARNESS_BOOT_LOCK_STALE_MS (a killed lane) is broken.
+const BOOT_LOCK = process.env.HARNESS_BOOT_LOCK || '';
+const BOOT_LOCK_STALE_MS = Number(process.env.HARNESS_BOOT_LOCK_STALE_MS || 600_000);
+async function withBootLock(who, fn) {
+  if (!BOOT_LOCK) return fn();
+  const t0 = Date.now();
+  for (;;) {
+    try { mkdirSync(BOOT_LOCK); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      try {
+        if (Date.now() - statSync(BOOT_LOCK).mtimeMs > BOOT_LOCK_STALE_MS) {
+          console.log(`[harness] boot lock: breaking a stale holder (${BOOT_LOCK})`);
+          rmSync(BOOT_LOCK, { recursive: true, force: true });
+          continue;
+        }
+      } catch { continue; } // released between mkdir and stat
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  const waited = Date.now() - t0;
+  if (waited > 1000) console.log(`[harness] ${who}: waited ${(waited / 1000).toFixed(1)} s for another lane's boot`);
+  try { return await fn(); } finally { rmSync(BOOT_LOCK, { recursive: true, force: true }); }
+}
+
 async function launchClient(name, mpPort, extraParams = '', opts = {}) {
   await play.check(`before booting ${name}`); // OT3-774
   const profile = mkdtempSync(join(tmpdir(), 'omw-mpharness-'));
@@ -1682,7 +1712,7 @@ for (const file of files) {
         // they thrash a busy machine badly enough to blow even a 420 s join timeout, while
         // either one alone boots in ~20 s. Scenarios still run their clients in parallel
         // afterwards — only the expensive boot window is queued.
-        const mine = bootQueue.then(() =>
+        const mine = bootQueue.then(() => withBootLock(name, () =>
           launchClient(`${name}-${RUN_ID}`, server.port, extraParams, {
             // Each RESIDENT browser measurably slows the next boot: in s30 the four clients
             // reached Joined in 3.8s, 10.6s, 14.2s and 88.6s. Against a flat 120s that last
@@ -1702,7 +1732,7 @@ for (const file of files) {
               // overrode an explicitly raised budget and reported a stall that was not one.
               ?? Math.min(Math.max(180_000, JOIN_TIMEOUT_MS),
                           JOIN_TIMEOUT_MS + clients.length * 30_000),
-          }));
+          })));
         bootQueue = mine.catch(() => {}); // a failed boot must not wedge the queue
         const c = await mine;
         // Promise.all([launchClient, launchClient]) rejects as soon as ONE client fails,

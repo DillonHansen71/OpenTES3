@@ -83,7 +83,9 @@ path.
   `HARNESS_CPUS`). On 2026-11-16, 5 lanes plus agents gave a load of 118 on 32 cores and clients
   at 1-2 fps, so the game ran slower than real time and timing scenarios failed for load, not code. The OT3-407 *gate* run is the
   exception: it stays at `HARNESS_LANES=1 HARNESS_RETRY=0` on an otherwise idle machine, because
-  timing assertions are load-sensitive.
+  timing assertions are load-sensitive. GPU proof and gate runs use `HARNESS_LANES=1` (hotfix 13
+  finding, 2026-12-04: two lanes on the Arc hung a client at boot for 9+ min), or 2 lanes only with
+  `HARNESS_BOOT_STAGGER` on (one client boot at a time across lanes; unmeasured until the first such run).
 - **The harness renders on the laptop's Intel Arc A750** (OT3-639). `HARNESS_GPU` defaults to
   `auto`: with no NVIDIA runtime and a `/dev/dri/renderD128`, each lane container gets
   `--device /dev/dri`, the host's `render` and `video` groups, and `SMOKE_GL=angle-gpu` (ANGLE

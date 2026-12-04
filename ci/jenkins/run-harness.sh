@@ -268,6 +268,19 @@ fi
 HARNESS_LANES="${HARNESS_LANES:-1}"
 # Each lane container gets an even share of the cores (HARNESS_CPUS overrides it), so lanes and
 # whatever else runs on the box cannot oversubscribe the CPU into timing failures.
+# HARNESS_BOOT_STAGGER (OT3-1065, default auto = on when lanes > 1 render on a GPU): one boot at
+# a time ACROSS lanes. Two lanes on the Arc (hotfix 13, its larger boot shader set) hung a client
+# at boot for 9+ min at 100% CPU; one lane joined in ~17 s. Each lane mounts the same host dir and
+# a boot holds HARNESS_BOOT_LOCK in it until Joined (mp-harness.mjs withBootLock). Scenarios still
+# run in parallel once their clients are up. 0 turns it off; 1 forces it (SwiftShader too).
+HARNESS_BOOT_STAGGER="${HARNESS_BOOT_STAGGER:-auto}"
+BOOT_LOCK_MOUNT=""
+if [ "$HARNESS_LANES" -gt 1 ] && { [ "$HARNESS_BOOT_STAGGER" = 1 ] || { [ "$HARNESS_BOOT_STAGGER" = auto ] && [ -n "$GPU_KIND" ]; }; }; then
+  BOOT_LOCK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/omw-bootlock.XXXXXX")
+  trap 'rm -rf "$BOOT_LOCK_DIR"' EXIT
+  BOOT_LOCK_MOUNT="-v $BOOT_LOCK_DIR:/bootlock -e HARNESS_BOOT_LOCK=/bootlock/held"
+  echo "==> boot stagger: one client boot at a time across $HARNESS_LANES lanes (HARNESS_BOOT_STAGGER=0 to turn off)"
+fi
 HARNESS_CPUS="${HARNESS_CPUS:-$(( $(nproc) / (HARNESS_LANES > 0 ? HARNESS_LANES : 1) ))}"
 # The list, expanded here so it can be dealt out: the named prefixes, or the whole suite minus
 # the standalone scenarios (s170 runs through run-fresh-install.sh), as mp-harness.mjs does.
@@ -308,7 +321,7 @@ run_lane() { # the scenario names; output on stdout
   # becomes a zombie under the container's `sh`, and a full sweep ended with 2422 of them and a
   # load average of 39 on a 32-core box (#107) -- every timing assertion in the back half of the
   # run failed for reasons that had nothing to do with the code under test.
-  docker run --rm --init --cpus="$HARNESS_CPUS" --entrypoint sh --user "$(id -u):$(id -g)" -e HOME=/tmp   -e OMW_SIM_PEER_BIN=/usr/local/bin/openmw -e HARNESS_LANES="$HARNESS_LANES" -e HARNESS_CPUS="$HARNESS_CPUS" ${GPU_ARGS} ${PASS_ENV} ${HARNESS_DOCKER_ARGS:-}   -v "$HOST_SRC:/repo" ${SCRIPT_MOUNTS} ${QUEST_OUT_MOUNT}   "$HARNESS_IMAGE"   -c '[ -x server/node_modules/.bin/tsc ] || (cd server && npm ci); exec node wasm-build/mp-harness.mjs "$@"' \
+  docker run --rm --init --cpus="$HARNESS_CPUS" --entrypoint sh --user "$(id -u):$(id -g)" -e HOME=/tmp   -e OMW_SIM_PEER_BIN=/usr/local/bin/openmw -e HARNESS_LANES="$HARNESS_LANES" -e HARNESS_CPUS="$HARNESS_CPUS" ${GPU_ARGS} ${BOOT_LOCK_MOUNT} ${PASS_ENV} ${HARNESS_DOCKER_ARGS:-}   -v "$HOST_SRC:/repo" ${SCRIPT_MOUNTS} ${QUEST_OUT_MOUNT}   "$HARNESS_IMAGE"   -c '[ -x server/node_modules/.bin/tsc ] || (cd server && npm ci); exec node wasm-build/mp-harness.mjs "$@"' \
     -- "$@" 2>&1
 }
 
