@@ -1400,3 +1400,19 @@ Scanned every SCPT and INFO result in the three ESMs for player stat, level, spe
 - Soul gems and wear/charge: per-stack states move with the trade (economy fix 3). Player-made records are replayed
   to every viewer (recordschema.ts). Nothing new.
 - **Found and fixed 194 (OT3-1687):** moveStolen multiplied the stolen marks across owners. Next finding 195.
+
+## Pass 146 (2026-12-04): skill books read by friends, and finding 194's sibling paths
+
+- **Skill books, no defect.** A content book in the world is a separate copy for each character. A take is recorded
+  for the character who takes it (OT3-600), so if one friend takes the book, the other still finds their own copy.
+  Reading a book runs natively, from the floor or from the pack. The engine's used-ids set is per engine, so per
+  character. It reaches the server as `PlayerBooksRead` and is stored in `doc.usedBooks` (OT3-16), then restored
+  with `mp.markUsed` at join. A friend's read never counts for the other character, and each character gets the
+  vanilla +1 once. A shared (dropped) book read off the floor is not a take (pollBookReads only reports a pack
+  gain). The skill-up is +1 against a per-key bucket of 15 (OT3-278), so it is never flagged.
+- **Item state in trade and mail:** `moveStates` counts `n` down from the head of the bucket, so condition, charge,
+  soul and `own` cannot multiply. The quest-item binding window in `handedOver` is copied per id and is bounded by
+  time and party, so nothing is gained. Both sides offering the same id in one trade can move a mark back
+  (`moveStolen(ab.to, …)`), but the net counts stay correct because the registry works per id. No defect.
+- **Found 195 (OT3-1689, open):** a drop followed by a friend's pick-up moves no stolen marks. The fix needs client
+  Lua, the server and a rebake. The ticket has the plan. Next finding 196.
