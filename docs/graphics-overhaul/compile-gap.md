@@ -55,6 +55,20 @@ This note lists what still slips through and proposes one cheap check that close
 Items 1-4, 6 and 7 are caught by compiling the changed files with the real emscripten clang in
 `-fsyntax-only` mode. Item 5 is half-caught (C++ side). Item 8 needs the real link (or a symbol diff, below).
 
+## Status (pass 220, OT3-1674)
+
+- **`~/opentes3-work/bin/em-syn.sh` is written** (outside the repo, beside syn-hooks.sh), `bash -n` clean, **not run
+  yet**: the emsdk copy is not there. Without it the script prints the one-time setup (docker create / cp / rm) and
+  exits 2. Flags: wasm64 target, emsdk sysroot + libc++, `__EMSCRIPTEN__` 6.0.1 macros, the bake's
+  `-pthread -fwasm-exceptions -msimd128 -fno-strict-*` and libcpp/BT defines, syn-hooks' include list (deps from the
+  main checkout, `OMW_MAIN` overrides), `.hpp` via a stub TU, twice (no hooks / `-DOMW_TEST_HOOKS`), exit 1 on any
+  FAIL. Run as `ci/capped.sh 2 -- ~/opentes3-work/bin/em-syn.sh <tree> <files>`. First real use should be checked
+  on 8093645c3^ renderingmanager.cpp (must FAIL) and 8093645c3 (must pass).
+- **Item 8 is in the repo:** `server/test/emexports.test.ts` fails on a duplicate `EM_JS`/`EM_ASYNC_JS` name across
+  `openmw/apps/openmw`, `openmw/components`, `wasm-build/webgpu` (osg-bench excluded), and on an
+  `extern "C" ... omw_*() {` definition that is neither `EMSCRIPTEN_KEEPALIVE` nor in link-openmw.sh's
+  `EXPORTED_FUNCTIONS`. Today's tree: 0 duplicates, 0 un-kept exports. Skips without the engine sources.
+
 ## Proposal: `~/opentes3-work/bin/em-syn.sh` (host em++ -fsyntax-only, no docker at use time)
 
 **One-time setup** (needs the maintainer's ok for a single `docker create`/`docker cp`, outside any bake; not
