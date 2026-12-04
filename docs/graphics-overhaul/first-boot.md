@@ -103,3 +103,32 @@ Proof for each: a cold new-character boot (fresh profile, throttled to 25 Mbit/s
 ## Tickets
 
 Filed as Backlog, children of OT3-1065: **F1 = OT3-1683** (stale boot set), **F2 = OT3-1684** (split the 277 MB hold), **F3 = OT3-1685** (actor animation prefetch for Seyda Neen).
+
+## OT3-1683: re-recording the new-game boot set (pass 227)
+
+- **Where the list lives:** `play/index.html`, the `if (window.__omwNewGame) [ ... ]` block after the comment
+  `// OT3-1683 bootset-stamp: recorded=... dirs=...` (archive path + 2 MB chunk indices). It was produced by s183's
+  `[bootset]` log line (`StreamFS.bootSet()`, `play/streamfs.js`), which only covers init up to the boot's release
+  (`StreamFS.record(false)` in index.html). The ship's own reads after the release were never recorded: that is why
+  live sessions block on `pf=0` chunks inside the ship.
+- **Staleness test:** `server/test/bootsetstale.test.ts` (helpers in `wasm-build/mp-scenarios/_bootset.mjs`). The stamp
+  is a hash of each archive's directory (Morrowind/Tribunal/Bloodmoon `.bsa` + `play/moddata/openmw-web-assets.bsa`);
+  a mismatch with play/'s archives fails, and so does any chunk of a model referenced in "Imperial Prison Ship"
+  (Morrowind.esm refs -> MODL -> archive, later wins) missing from the list. While the stamp reads `dirs=unknown`
+  (the Jenkins #245 list) both data checks report as a TODO, not a failure. Today: every ship *model* chunk is
+  covered; the live misses are textures and the hatch-side exterior meshes, which only a recording catches.
+- **Recorder:** `wasm-build/mp-scenarios/s1683-record-bootset.mjs` (never run yet). A cold real new game (#mpnew=1),
+  three windows: `boot` (to the release), `ship` (60 s on the ship after it), `dock` (30 s after a script Position to
+  -2,-9; for OT3-1685's background prefetch, not the blocking list). Boot + ship is the new list, printed as
+  `[bootset:paste]` lines with the current stamp.
+- **Procedure (coordinator, on the next baked images, after the hotfix 13 proof):** from the sweep worktree pinned to
+  the baked commit,
+  ```
+  SRC=<wt> HOST_SRC=<wt> ENGINE_TAG=morrowind:test PEER_TAG=openmw-mp:tier2 HARNESS_LANES=1 HARNESS_RETRY=0 \
+    SCENARIOS="s1683" LOG=~/opentes3-work/s1683-bootset.log bash ci/jenkins/run-harness.sh
+  grep -o '\[bootset:paste\] .*' ~/opentes3-work/s1683-bootset.log | sed 's/^\[bootset:paste\] //'
+  ```
+  Replace the stamp comment and the `[ ... ]` array in index.html with that block (keep the indentation and the
+  `.forEach(...)` that follows), run `ci/capped.sh 4 -- npx tsx --test test/bootsetstale.test.ts` (no TODO left, all
+  pass), rebake the engine. A larger list grows the blocking hold (S1/OT3-1684): check the printed MB before taking it.
+  Proof on live: zero `[sfs] slow read ... pf=0` lines in `imperial prison ship` for new characters.

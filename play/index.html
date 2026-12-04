@@ -5679,6 +5679,8 @@ function omwGpuFallbackForced(search){ return /[?&]gpufallback=1(?:&|#|$)/.test(
                  // opening read inside the same blocking start (recorded by s183's StreamFS.bootSet,
                  // Jenkins #245: 79 chunks; the random splash screens and explore music left out).
                  // Chunk indices; a list gone stale with a new asset pack only fetches a few extra.
+                 // Re-record with s1683 (first-boot.md F1); server/test/bootsetstale.test.ts checks the stamp.
+                 // OT3-1683 bootset-stamp: recorded=jenkins-245 dirs=unknown
                  if (window.__omwNewGame) [
                    ['/mwdata/Morrowind.bsa', [0,2,3,4,5,7,11,12,13,52,53,54,90,91,94,96,98,100,101,103,105,106,107,109,112,113,114,115,117,118,119,120,121,122,123,124,127,128,129,130,132,134,136,141,143,144,146,147,148]],
                    ['/mwdata/Tribunal.bsa', [0,25,26,30]],
