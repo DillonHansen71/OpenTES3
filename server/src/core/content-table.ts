@@ -895,6 +895,19 @@ export class ContentTable {
   }
   get statRaiseRefCount(): number { return this.statRaiseRefMap.size; }
 
+  /** finding 193: dialogue-sales.json -- item id -> the most gold one dialogue result pays for it
+   *  (tools/scan-quests.mjs dialogueSales: Torasa Aram's museum). Record ids, not refs: no remap. */
+  private dialogueSaleMap = new Map<string, number>();
+  setDialogueSales(table: Record<string, unknown>): void {
+    const out = new Map<string, number>();
+    for (const [id, n] of Object.entries(table ?? {}).slice(0, 4096)) {
+      if (typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 1_000_000 && id.length <= 64) out.set(id.toLowerCase(), n);
+    }
+    this.dialogueSaleMap = out;
+  }
+  dialogueSaleOf(id: string): number | undefined { return this.dialogueSaleMap.get(id.toLowerCase()); }
+  get dialogueSaleCount(): number { return this.dialogueSaleMap.size; }
+
   /** OT3-951: speaker-refs.json -- cellKey -> refKey -> record id of every placed NPC whose own
    *  dialogue results cast at or remove a spell from the player (tools/scan-quests.mjs speakerRefs:
    *  Divayth Fyr, the temple healers), in the world's key space. The cure check takes a
@@ -1435,6 +1448,13 @@ export class ContentTable {
         log('info', 'content_table.menu_locals', { refs: table.menuLocalRefCount });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log('error', 'content_table.bad_menu_locals', { error: String(err) });
+      }
+      // finding 193: the items a dialogue result buys for gold. Missing = none.
+      try {
+        table.setDialogueSales(JSON.parse(await readFile(join(phaseDir, 'dialogue-sales.json'), 'utf8')) as Record<string, unknown>);
+        log('info', 'content_table.dialogue_sales', { items: table.dialogueSaleCount });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log('error', 'content_table.bad_dialogue_sales', { error: String(err) });
       }
       // finding 192: the objects whose scripts raise a player stat by an amount. Missing = none.
       try {

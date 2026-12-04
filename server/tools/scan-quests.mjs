@@ -1638,6 +1638,29 @@ export function speakerRefs(placed, dials) {
   return out;
 }
 
+/** OT3-1063 (finding 193): dialogue-sales.json -- item id -> the most gold one dialogue result pays
+ *  for it: a result that takes the item from the player (`player->RemoveItem <id>, 1`) and gives gold
+ *  (`player->AddItem gold_001, N`). Torasa Aram's Mournhold museum pays up to 30,000 per artifact,
+ *  past the 20,000 inventory_gold signal; the server explains that rise by the artifact leaving the
+ *  pack (core/dialoguesales.ts). */
+export function dialogueSales(dials) {
+  const out = {};
+  for (const d of dials.values()) {
+    for (const info of d.infos.values()) {
+      if (!info.result) continue;
+      const code = info.result.split(/\r?\n/).map((l) => l.replace(/;.*$/, '')).join('\n');
+      const g = /\bplayer\s*->\s*additem\s*,?\s*"?gold_001"?\s*,?\s*(\d+)/i.exec(code);
+      if (!g || Number(g[1]) <= 0) continue;
+      for (const m of code.matchAll(/\bplayer\s*->\s*removeitem\s*,?\s*(?:"([^"]+)"|([^\s,"]+))\s*,?\s*(\d+)/gi)) {
+        const id = (m[1] ?? m[2]).toLowerCase();
+        if (id === 'gold_001' || Number(m[3]) <= 0) continue;
+        out[id] = Math.max(out[id] ?? 0, Number(g[1]));
+      }
+    }
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
 /** OT3-974: ref-souls.json -- cellKey -> refKey -> {id, soul} for every placed object the content
  *  files fill with a soul (a CELL ref's XSOL: thirty filled gems in the retail data, eight on the
  *  Balmora Mages Guild's shelves). The server hands that soul to the character who picks the gem
@@ -2532,6 +2555,8 @@ export function scan(files, opts = {}) {
   report.statRaiseRefs = Object.values(statRaises).reduce((n, c) => n + Object.keys(c).length, 0);
   report.menuLocalRefs = Object.values(menuWaits).reduce((n, c) => n + Object.keys(c).length, 0);
   const speakers = speakerRefs(db.placed, db.dials); // OT3-951
+  const sales = dialogueSales(db.dials); // finding 193
+  report.dialogueSales = Object.keys(sales).length;
   report.speakerRefs = Object.values(speakers).reduce((n, c) => n + Object.keys(c).length, 0);
   const souls = refSouls(db.placed); // OT3-974
   report.refSouls = Object.values(souls).reduce((n, c) => n + Object.keys(c).length, 0);
@@ -2547,7 +2572,7 @@ export function scan(files, opts = {}) {
   // when it refuses a write of a global the character has no stored value for (core/quests.ts).
   const globalDefaults = Object.fromEntries([...db.globals].filter(([, v]) => Number.isFinite(v)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   report.globalDefaults = Object.keys(globalDefaults).length;
-  return { cells: cellTable, quests, stages, scriptClasses: classes, storyKills, refs: refTables.refs, refEffects: refTables.effects, locks, positions, organicLoot: loot, actors, evidence, guards, memberReads: memberReadRefs, memberWrites: memberWriteRefs, clientLocals, blessings, menuWaits, statRaises, speakers, souls, stashes, globalDefaults, report };
+  return { cells: cellTable, quests, stages, scriptClasses: classes, storyKills, refs: refTables.refs, refEffects: refTables.effects, locks, positions, organicLoot: loot, actors, evidence, guards, memberReads: memberReadRefs, memberWrites: memberWriteRefs, clientLocals, blessings, menuWaits, statRaises, sales, speakers, souls, stashes, globalDefaults, report };
 }
 
 /*
@@ -2859,6 +2884,7 @@ export function writeTables(outDir, t) {
   if (t.blessings) w('blessing-refs.json', t.blessings); // OT3-945 (optional for the server)
   if (t.menuWaits) w('menu-locals.json', t.menuWaits); // finding 171 (optional for the server)
   w('stat-raise-refs.json', t.statRaises ?? {}); // finding 192 (OT3-1682; always written, optional for the server)
+  w('dialogue-sales.json', t.sales ?? {}); // finding 193 (OT3-1686; always written, optional for the server)
   if (t.speakers) w('speaker-refs.json', t.speakers); // OT3-951 (optional for the server)
   if (t.souls) w('ref-souls.json', t.souls); // OT3-974 (optional for the server)
   if (t.stashes) w('stash-chests.json', t.stashes); // OT3-179

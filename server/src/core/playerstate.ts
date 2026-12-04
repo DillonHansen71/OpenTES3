@@ -32,6 +32,7 @@ import { departures, type RedeclareBasis } from './departures';
 import { cureCheck, EFFECT, type Eff } from './curecheck';
 import { blessings } from './blessings';
 import { statRaises } from './statraises';
+import { dialogueSales } from './dialoguesales';
 import { castCheck } from './castcheck';
 import { progressCheck, INCREASES_PER_LEVEL, PROGRESS_STEP } from './progresscheck';
 import { refusals } from './refusals';
@@ -1855,11 +1856,17 @@ function budgetInventory(ctx: StateCtx, player: Player, before: ReadonlyMap<stri
     }
     noteBrewFell(player, fell, nowMs);
   }
+  // Finding 193: an item a dialogue result buys for gold (the museum's artifacts) leaving the pack.
+  if (dialogueSales.goldFor) {
+    const fell = new Map<string, number>();
+    for (const [id, had] of before) if (id !== GOLD && had > (declared.get(id) ?? 0)) fell.set(id, had - (declared.get(id) ?? 0));
+    dialogueSales.noteFell(player, fell, nowMs);
+  }
   for (const [id, n] of declared) {
     const had = before.get(id) ?? 0;
     const gain = n - had;
     if (gain <= 0) continue;
-    const credit = itemSources.serverCredit(player, id, nowMs);
+    let credit = itemSources.serverCredit(player, id, nowMs);
     let unexplained = gain - credit;
     if (unexplained <= 0) continue;
     // OT3-736: the part a container take still on its way may bring is DEFERRED: not judged, not
@@ -1898,6 +1905,16 @@ function budgetInventory(ctx: StateCtx, player: Player, before: ReadonlyMap<stri
       if (judged.withheld > 0) deferredLog.push({ item: id, n: judged.withheld });
       if (refused > judged.withheld) redeclared.push({ item: id, from: had, declared: n, credit, refused: refused - judged.withheld, basis });
       if (unexplained <= 0) continue;
+    }
+    if (id === GOLD) {
+      // Finding 193: the gold a dialogue result paid for an item that just left the pack.
+      const sold = dialogueSales.spend(player, unexplained, nowMs);
+      if (sold > 0) {
+        unexplained -= sold;
+        credit += sold;
+        if (refused > 0) allow.set(id, had + credit);
+        if (unexplained <= 0) continue;
+      }
     }
     if (id === GOLD ? unexplained > 20_000 : unexplained >= IMPLAUSIBLE_STACK) {
       noteGain(ctx, player, id === GOLD ? 'inventory_gold' : 'inventory_stack', { item: id, from: had, to: n, credit });

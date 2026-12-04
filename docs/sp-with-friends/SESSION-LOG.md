@@ -1383,3 +1383,10 @@ Scanned every SCPT and INFO result in the three ESMs for player stat, level, spe
 
 - **Fixed 192 (OT3-1682):** stat-raise-refs.json (scan-quests statRaiseRefs) + core/statraises.ts: activating the
   Bittercup explains one +20 attribute step. Retail scan: no other object script raises a stat past 15. Next finding 193.
+
+## Pass 144 (2026-12-04): observe-mode inventory and magic checks against big retail rewards
+
+- Scanned every SCPT and INFO result for player AddItem counts. Gold over the 20,000 signal: only Torasa Aram's
+  museum (15 x 30,000, plus 27,500/24,000/21,000). **Found and fixed 193 (OT3-1686)**: dialogue-sales.json + core/dialoguesales.ts.
+- No defect: item stacks (no retail grant near 9,000), breadth (no grant near 250 ids), the active-spell magnitude
+  budget (retail effects priced at a nominal 50: Icarian Flight costs 50). Next finding 194.
