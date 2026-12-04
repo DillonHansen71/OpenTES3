@@ -1080,18 +1080,27 @@ void MWShadowTechnique::cull(osgUtil::CullVisitor& cv)
     {
         if (mSetDummyStateWhenDisabled)
         {
-            osg::ref_ptr<osg::StateSet> dummyState = new osg::StateSet();
-
+            // OT3-1670: one placeholder, built once and pushed every cull (rebuilt only if the shadow
+            // units or the fallback texture change). WebGPU's kept draws (OT3-1029) key by StateSet
+            // identity, so a fresh StateSet per frame would turn them into misses.
             ShadowSettings* settings = getShadowedScene()->getShadowSettings();
             int baseUnit = settings->getBaseShadowTextureUnit();
-            int endUnit = baseUnit + settings->getNumShadowMapsPerLight();
-            for (int i = baseUnit; i < endUnit; ++i)
+            int numMaps = settings->getNumShadowMapsPerLight();
+            if (!_disabledDummyStateSet || _disabledDummyBaseUnit != baseUnit || _disabledDummyNumMaps != numMaps
+                || _disabledDummyTexture != _fallbackShadowMapTexture.get())
             {
-                dummyState->setTextureAttribute(i, _fallbackShadowMapTexture, osg::StateAttribute::ON);
-                dummyState->addUniform(new osg::Uniform(("shadowTexture" + std::to_string(i - baseUnit)).c_str(), i));
+                _disabledDummyStateSet = new osg::StateSet;
+                for (int i = baseUnit; i < baseUnit + numMaps; ++i)
+                {
+                    _disabledDummyStateSet->setTextureAttribute(i, _fallbackShadowMapTexture, osg::StateAttribute::ON);
+                    _disabledDummyStateSet->addUniform(new osg::Uniform(("shadowTexture" + std::to_string(i - baseUnit)).c_str(), i));
+                }
+                _disabledDummyBaseUnit = baseUnit;
+                _disabledDummyNumMaps = numMaps;
+                _disabledDummyTexture = _fallbackShadowMapTexture.get();
             }
 
-            cv.pushStateSet(dummyState);
+            cv.pushStateSet(_disabledDummyStateSet.get());
         }
 
         _shadowedScene->osg::Group::traverse(cv);

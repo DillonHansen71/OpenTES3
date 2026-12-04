@@ -351,6 +351,11 @@ namespace SceneUtil {
         const std::string _shadowsBinName = "ShadowsBin_" + std::to_string(reinterpret_cast<std::uint64_t>(this));
         osg::ref_ptr<osgUtil::RenderBin> _shadowsBin;
         osg::ref_ptr<osg::StateSet> _shadowsBinStateSet;
+        // OT3-1670: the placeholder cull() pushes while shadows are off, reused across frames.
+        osg::ref_ptr<osg::StateSet> _disabledDummyStateSet;
+        int _disabledDummyBaseUnit = -1;
+        int _disabledDummyNumMaps = -1;
+        const osg::Texture2D* _disabledDummyTexture = nullptr;
     };
 
 #if defined(__EMSCRIPTEN__) && defined(OMW_TEST_HOOKS)
