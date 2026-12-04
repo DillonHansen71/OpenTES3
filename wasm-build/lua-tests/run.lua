@@ -26843,6 +26843,53 @@ do
   package.loaded['scripts.mp.identity'] = nil
 end
 
+-- OT3-1063 (finding 186): a quest stage's one-shot animation is put back at its end on every load of
+-- its object, from this character's own journal (EndGame's Death1 on Akulakhan and the bridge).
+print('stageanims.lua -- finding 186: Akulakhan stays collapsed after a relog')
+do
+  fresh()
+  stubs.install({})
+  local W = package.loaded['openmw.world']
+  local T = package.loaded['openmw.types']
+  local stage = 0
+  local player = { recordId = 'player' }
+  local savedPlayers, savedPlayer = W.players, T.Player
+  W.players = { player }
+  T.Player = setmetatable({ quests = function(p) return { c3_destroydagoth = { stage = stage } } end }, { __index = savedPlayer })
+  package.loaded['scripts.mp.stageanims'] = nil
+  local sa = require('scripts.mp.stageanims')
+  local function obj(id)
+    local o = { recordId = id, added = {}, events = {}, scripts = {} }
+    function o:hasScript(p) return self.scripts[p] == true end
+    function o:addScript(p, d) self.scripts[p] = true; self.added[#self.added + 1] = d end
+    function o:sendEvent(n, d) self.events[#self.events + 1] = { n, d } end
+    return o
+  end
+  local ak = obj('In_Akulakhan00')
+  check('finding 186: before the Heart falls, Akulakhan is left alone', sa.onObjectActive(ak) == false and #ak.added == 0)
+  stage = 20
+  check('finding 186: at C3_DestroyDagoth 20, Death1 is held at its end (script attached)',
+    sa.onObjectActive(ak) == true and ak.added[1].group == 'death1')
+  check('finding 186: the next load sends the event to the attached script',
+    sa.onObjectActive(ak) == true and #ak.added == 1 and ak.events[1][1] == 'MP_StageAnimEnd' and ak.events[1][2].group == 'death1')
+  stage = 50
+  local br = obj('in_dagoth_bridge00')
+  check('finding 186: past the stage, the bridge too', sa.onObjectActive(br) == true and br.added[1].group == 'death1')
+  check('finding 186: an unlisted object is not touched', sa.onObjectActive(obj('in_akulakhan01')) == false)
+  W.players = {}
+  check('finding 186: no player (the peer), nothing', sa.onObjectActive(obj('in_akulakhan00')) == false)
+  W.players, T.Player = savedPlayers, savedPlayer
+  local g = io.open('./openmw/files/data/scripts/mp/global.lua'):read('*a')
+  local om = io.open('./openmw/files/data/mp.omwscripts'):read('*a')
+  local cm = io.open('./openmw/files/data/CMakeLists.txt'):read('*a')
+  local me = io.open('./openmw/files/data/scripts/mp/stageanimself.lua'):read('*a')
+  check('finding 186: wired (global onObjectActive, CUSTOM script declared and packaged, held at the end)',
+    g:find('pcall(stageanims.onObjectActive, object)', 1, true) ~= nil and om:find('CUSTOM: scripts/mp/stageanimself.lua', 1, true) ~= nil
+    and cm:find('scripts/mp/stageanimself.lua', 1, true) ~= nil and cm:find('scripts/mp/stageanims.lua', 1, true) ~= nil
+    and me:find('startPoint = 1', 1, true) ~= nil and me:find('autoDisable = false', 1, true) ~= nil)
+  package.loaded['scripts.mp.stageanims'] = nil
+end
+
 check(string.format('no handler, tick or batch entry failed unexpectedly anywhere in this run (%d guard lines)', #guardLines),
   #guardLines == 0, table.concat(guardLines, '\n        '))
 print('\n' .. guardSummary .. hookLine)

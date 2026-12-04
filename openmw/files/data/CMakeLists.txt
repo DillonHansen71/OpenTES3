@@ -178,6 +178,8 @@ set(BUILTIN_DATA_FILES
     scripts/mp/avatars.lua
     scripts/mp/shared.lua
     scripts/mp/selfkill.lua
+    scripts/mp/stageanims.lua
+    scripts/mp/stageanimself.lua
     scripts/mp/variants.lua
     scripts/mp/ghosts.lua
     scripts/mp/partyworld.lua

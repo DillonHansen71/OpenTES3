@@ -15,6 +15,7 @@ local json = require('scripts.mp.json')
 local net = require('scripts.mp.net')
 local shared = require('scripts.mp.shared')
 local guard = require('scripts.mp.guard') -- OT3-278: isolated steps, handlers, batch entries
+local stageanims = require('scripts.mp.stageanims') -- OT3-1063 finding 186
 local l10n = require('scripts.mp.l10n') -- OT3-721: notices are message codes (rendered by player.lua)
 
 -- Helpers that would each cost one of the main chunk's 200 locals (Lua's hard limit; global.lua
@@ -4558,6 +4559,12 @@ return guard.script({
                 local okq, errq = pcall(quests.onActivate, object, actor)
                 if not okq then print('[mp] quests.onActivate hook error: ' .. tostring(errq)) end
             end
+        end,
+        -- OT3-1063 finding 186: a quest stage's one-shot animation (Akulakhan's collapse) put back
+        -- at its end on every load of its object, from this character's own journal.
+        onObjectActive = function(object)
+            local ok, err = pcall(stageanims.onObjectActive, object)
+            if not ok then print('[mp] stageanims.onObjectActive hook error: ' .. tostring(err)) end
         end,
         onItemActive = function(item)
             if net.state == 'Joined' then

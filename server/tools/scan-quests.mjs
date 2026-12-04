@@ -846,6 +846,58 @@ export function killStages(text, ownActor) {
   return out;
 }
 
+/**
+ * OT3-1063 finding 186: the ONE-SHOT ANIMATIONS a quest stage leaves behind. A `PlayGroup`/`LoopGroup`
+ * of a terminal group (Death, Death1..n: a group that ends and holds its last frame, the wreck) run by
+ * a script under a journal stage: an enclosing `if ( GetJournalIndex Q >= N )` (or `== N`, `> N-1`), or,
+ * outside any such gate, the one stage the script itself writes (EndGame: `Journal C3_DestroyDagoth 20`
+ * then `"in_akulakhan00"->PlayGroup, Death1`). Vanilla keeps the played group in the save
+ * (RefData::mAnimationState); a browser client never loads a save, so the client puts the group back
+ * at its end on every cell load for a character whose journal is at or past the stage
+ * (scripts/mp/stageanims.lua, whose table must equal this list). Returns
+ * [{ script, target (lower-case object id, null = the script's own object), group, quest, index }].
+ */
+export function terminalStageAnims(scriptId, text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  let written = null, writes = 0;
+  for (const raw of lines) {
+    const w = words(stripComment(raw).trim().replace(/^("[^"]*"|[^\s"]+?)\s*->\s*/, ''));
+    const op = w[0]?.toLowerCase();
+    if ((op === 'journal' || op === 'setjournalindex') && w[1] && /^\d+$/.test(w[2] ?? '')) {
+      const k = `${w[1].toLowerCase()}:${Number(w[2])}`;
+      if (k !== written) { written = k; writes++; }
+    }
+  }
+  const gateIn = (line) => {
+    const m = line.match(/getjournalindex\s*,?\s*"?([^"\s,)]+)"?\s*\)?\s*(==|>=|>)\s*(\d+)/i);
+    if (!m) return null;
+    return { quest: m[1].toLowerCase(), index: Number(m[3]) + (m[2] === '>' ? 1 : 0) };
+  };
+  const stack = [null];
+  for (const raw of lines) {
+    const line = stripComment(raw).trim();
+    if (!line) continue;
+    const head = line.toLowerCase().match(/^(if|elseif|else|endif)\b/)?.[1];
+    const outer = () => stack[stack.length - 2] ?? null;
+    if (head === 'if') { stack.push(gateIn(line) ?? stack[stack.length - 1]); continue; }
+    if (head === 'elseif') { stack[stack.length - 1] = gateIn(line) ?? outer(); continue; }
+    if (head === 'else') { stack[stack.length - 1] = outer(); continue; }
+    if (head === 'endif') { if (stack.length > 1) stack.pop(); continue; }
+    const tm = line.match(/^("([^"]*)"|([^\s"]+?))\s*->\s*/);
+    const w = words(tm ? line.slice(tm[0].length) : line);
+    const op = w[0]?.toLowerCase();
+    if (op !== 'playgroup' && op !== 'loopgroup') continue;
+    const group = (w[1] ?? '').replace(/"/g, '').toLowerCase();
+    if (!/^death\d*$/.test(group)) continue;
+    let gate = stack[stack.length - 1];
+    if (!gate && writes === 1) { const [q, i] = written.split(':'); gate = { quest: q, index: Number(i) }; }
+    if (!gate) continue;
+    out.push({ script: scriptId.toLowerCase(), target: tm ? (tm[2] ?? tm[3]).toLowerCase() : null, group, ...gate });
+  }
+  return out;
+}
+
 /** Pick a load order from a Data Files directory: the three retail masters found there, in the
  *  engine's order. OT3-278 (tables): it used to take EVERY top-level plugin, sorted by name, so a
  *  stray or disabled .esp fed the tables while dashboard mods (mods/<slug>/) were never seen.

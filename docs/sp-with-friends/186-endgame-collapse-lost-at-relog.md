@@ -28,3 +28,15 @@
   PlayGroup on an activator whose group does not loop): the scanner lists them with their stage (EndGame's two at
   `c3_destroydagoth:20`), and the client plays the last group at its end (`skipAnim`) when it loads the cell for a
   character at or past that stage. Status: **open, verdict only.**
+
+- **Fix (OT3-1669):** the character's journal stage is the per-character fact (restored at join). The scanner's
+  `terminalStageAnims` lists every terminal group (Death, DeathN) a script plays under a journal stage (an enclosing
+  `GetJournalIndex Q >= N`/`== N`, or the one stage the script writes); over the retail scripts that is exactly
+  EndGame's two at `c3_destroydagoth:20` (rockslide's Death1 is cell-gated, cavein_script's is activation-gated and
+  drowned's are actors: not stage effects). The client's `scripts/mp/stageanims.lua` holds that list
+  (`server/test/stageanims.test.ts` keeps it equal to the scanner on retail data); its global `onObjectActive` attaches
+  `scripts/mp/stageanimself.lua` to a listed object when this character's journal is at or past the stage, and that
+  script plays the group at its end and holds it (`playBlended`, `startPoint = 1`, `autoDisable = false`, Scripted
+  priority) on attach and on every activation. No C++ change. Proof: Lua runner (finding 186), the test above,
+  scenario s1579 (written, not run; logs `[mp] stageanim held in_akulakhan00 death1 completion=...`). Needs an
+  engine rebake. Status: **fixed, unbaked.**
