@@ -1311,3 +1311,14 @@ No new product finding; two scenario defects fixed, one flake left as a lead.
   lights, sound loops, doors, water, item conditions, locals of non-watched objects (see finding 187's audit list).
 - **Found and fixed 187 (medium):** relative Move/Rotate scripts' done-state locals were filed while the pose is
   lost (Shishi skull platform, Holamayan cover, 13 bar doors). Next finding 188.
+
+## Pass 137 (2026-12-04): Tribunal's main quest second half with friends
+
+- Read against fresh tables: Sotha_Alma (almalexia_warrior, story kill TR_SothaSil 100, phase ref), TribEnd, almaScript
+  (High Chapel Almalexia: phase ref at TR_SothaSil 70; her TR_MazedBand < 90 Disable is unattributed in the tables but
+  runs per client, so per character), fab_attack_disable, helsethScript, karrodScript, karrodfightstopScript.
+- **Almalexia shared?** In the dome she is a phase ref; A's kill credits A only (s718, 163, killEffectCheck); her fight
+  on the shared copy is OT3-787, her SetFight/SetHealth lines dropped with scriptClasses off is 184. No new defect.
+- **The temple after her death:** per character (phase ref at 70), and TribEnd's Azura per character. No defect.
+- **Helseth / King's guard:** found **188 (low, open)**: the duel's Alarm 0 / Fight 0 on the shared guards and king.
+  Karrod's bribe and duel are 065, 124 and s714. Next finding 189.
