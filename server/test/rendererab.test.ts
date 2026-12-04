@@ -71,7 +71,7 @@ test('OT3-257 s989 wiring: noon, Clear on the scene\'s ref, first person, the po
   const s = readFileSync(join(WB, 'mp-scenarios', 's989-renderer-ab.mjs'), 'utf8');
   srcMatch(s, /export const serverRules = SERVER_RULES;/);
   srcMatch(s, /let PLAN = null, PLAN_ERROR = null;\ntry \{ PLAN = abPlan\(SCENES, ONLY\); \}/);
-  for (const re of [/await pinHour\(ctx, c, HOUR\)/, /await forceWeather\(ctx, c, sc\.regions, AB_WEATHER, sc\.ref\)/, /await setupCamera\(ctx, c, sc\.ref\)/,
+  for (const re of [/await pinHour\(ctx, c, HOUR\)/, /await forceWeather\(ctx, c, sc\.regions, WX_ID, sc\.ref\)/, /await setupCamera\(ctx, c, sc\.ref\)/,
     /await ctx\.sleep\(WEATHER_S \* 1000\)/, /reachPose\(ctx, c, v, \{ snap: firstAtSpot, rec: sc\.ref \}\)/, /hourStill\(c, run\.clock, HOUR\)/]) srcMatch(s, re);
   // The order inside a view: pose, settle, the pose again, then the shot.
   const at = (x: string) => { const i = s.indexOf(x); assert.ok(i >= 0, x); return i; };
@@ -235,4 +235,22 @@ test('OT3-1008 wiring: s989 pins the ceiling after the sky wait, reads each shot
   const pl = readFileSync(plPath, 'utf8');
   const hooks = pl.split('-- @testhook begin').slice(1).map((b) => b.split('-- @testhook end')[0] ?? '');
   assert.ok(hooks.some((b) => b.includes("cmd:match('^vdpin:(%w+)$')")), "player.lua's vdpin: is not inside a @testhook block");
+});
+
+// OT3-1670 / OT3-1065 item 45: s989 takes MEASURE_AB_WEATHER (Clear by default) and logs one S989_WX line per
+// view, so hotfix 13's Clear / Overcast / Overcast ?wxlight=0 runs are read by machine (gfx-batch-read.mjs 45).
+test('OT3-1670 s989 weather knob: MEASURE_AB_WEATHER files the named weather and each view logs an S989_WX line', opts, () => {
+  const s = readFileSync(join(WB, 'mp-scenarios', 's989-renderer-ab.mjs'), 'utf8');
+  srcMatch(s, /process\.env\.MEASURE_AB_WEATHER \|\| 'clear'/);
+  srcMatch(s, /forceWeather\(ctx, c, sc\.regions, WX_ID, sc\.ref\)/);
+  srcNoMatch(s, /forceWeather\(ctx, c, sc\.regions, AB_WEATHER,/);
+  srcMatch(s, /ctx\.log\(`S989_WX \$\{WX_NAME\} \$\{renderer\} /);
+  srcMatch(s, /keepMiss=\$\{wgpuPerf\?\.keepMiss \?\? 'NaN'\} keptDraws=/);
+  srcMatch(s, /window\.__omwGlPerf/);
+  srcMatch(s, /weather: WX_NAME, thresholds/);
+  const ids = s.match(/const AB_WX_IDS = (\{[^}]*\});/);
+  assert.ok(ids, 'AB_WX_IDS is defined');
+  const table = new Function(`return ${ids[1]};`)() as Record<string, number>;
+  assert.equal(table.clear, 0);
+  assert.equal(table.overcast, 3);
 });

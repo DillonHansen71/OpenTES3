@@ -2456,14 +2456,16 @@ placeholder StateSet while shadows are off, so WebGPU's kept draws stay kept). s
 
 - 45-clear: Clear (control, must match hotfix 12's 989base); 45-ovc: Overcast, default (pass skipped);
   45-ovc-wx0: Overcast with ?wxlight=0 (pass kept, the pre-1187 cost). MEASURE_AB_WEATHER_S=120.
-- Needs drafts/s989-weather-knob.diff in the pinned sweep worktree (harness only, no rebake): MEASURE_AB_WEATHER
+- The s989 weather knob is merged (CL (OT3-1670), harness only, no rebake; the draft is deleted); a sweep worktree pinned
+  before it cherry-picks that commit: MEASURE_AB_WEATHER
   (clear default, any look-ab WEATHER name), __omwGlPerf captured on WebGL2, one "S989_WX" line per view
-  (p50, p95, draws, keepMiss, keptDraws). gfx-batch.sh refuses item 45 without it.
+  (p50, p95, draws, keepMiss, keptDraws). gfx-batch.sh refuses item 45 without it
+  (guard reads `process.env.MEASURE_AB_WEATHER` and `S989_WX`).
 - Reader `gfx-batch-read.mjs 45`: OT3-1187 PROVEN when Overcast default beats ?wxlight=0 on frame p50 and draws, per
   renderer; OT3-1670 PROVEN when WebGPU keepMiss under Overcast is within +10% (or +20) of Clear's, FIX MISSING if it
   balloons. Fixture case added (gfx-batch-read-fixture.sh); bash -n, node --check, fixture: 0 reader errors.
 
 Run, after the hotfix 13 proof, on an idle machine (~1.3 h):
 
-    git -C <hotfix13 sweep worktree> apply $PWD/docs/graphics-overhaul/drafts/s989-weather-knob.diff
+    git -C <hotfix13 sweep worktree> cherry-pick <the CL (OT3-1670) s989 weather knob commit>   # only if pinned before it
     GFX_SWEEP_WT=<hotfix13 sweep worktree> GFX_ENGINE_TAG=morrowind:test GFX_PEER_TAG=openmw-mp:tier2 bash ~/opentes3-work/gfx-batch.sh 45-clear 45-ovc 45-ovc-wx0; node ~/opentes3-work/gfx-batch-read.mjs 45
