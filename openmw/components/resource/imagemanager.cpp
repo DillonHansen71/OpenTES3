@@ -16,6 +16,7 @@
 #include <osgDB/Registry>
 
 #include <components/debug/debuglog.hpp>
+#include <components/misc/crosstiming.hpp>
 #include <components/misc/pathhelpers.hpp>
 #include <components/sceneutil/glextensions.hpp>
 #include <components/vfs/manager.hpp>
@@ -169,6 +170,9 @@ namespace Resource
             return osg::ref_ptr<osg::Image>(static_cast<osg::Image*>(obj.get()));
         else
         {
+            // OT3-1676: a miss inside a cell crossing counts as crossTex= (read + decode; the GL upload
+            // happens later, at the first draw).
+            Misc::CrossTiming::Scope crossTex(Misc::CrossTiming::Tex);
             // A missing file stays the warning image for good. One that is there and still failed was
             // cut off mid-read: hand the warning image back UNCACHED so the next load tries again.
             // ponytail: a genuinely corrupt file is re-read on every load; cache it if that ever shows in a profile.

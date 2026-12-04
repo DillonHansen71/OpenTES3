@@ -26907,6 +26907,37 @@ do
   package.loaded['scripts.mp.stageanims'] = nil
 end
 
+-- OT3-1676: crossState= -- cell change to the server's WorldCellState for that cell, applied.
+do
+  local env = stubs.install({ system = false })
+  local ty = package.loaded['openmw.types']
+  ty.Weapon = ty.Weapon or {}
+  ty.Weapon.TYPE = ty.Weapon.TYPE or { Arrow = 12, Bolt = 13, MarksmanThrown = 11 }
+  package.loaded['scripts.mp.objects'] = nil
+  local objects = require('scripts.mp.objects')
+  objects.init({ playerFn = function() return nil end, ownCellKeyFn = function() return '2,-9' end, noticeFn = function() end })
+  objects.handlers.MP_WorldCellState({ cellKey = '2,-9' })
+  check('OT3-1676: a cell state with no crossing pending publishes nothing', env.calls.testSet['crossState'] == nil)
+  objects.noteCellChange('Balmora, Guild of Mages')
+  env.advance(0.25)
+  objects.handlers.MP_WorldCellState({ cellKey = '2,-9' })
+  check('OT3-1676: a neighbour cell\'s state does not end the crossing', env.calls.testSet['crossState'] == nil)
+  env.advance(0.1)
+  objects.handlers.MP_WorldCellState({ cellKey = 'balmora, guild of mages' })
+  check('OT3-1676: the new cell\'s state ends it: n=1, 350 ms', env.calls.testSet['crossState'] == '1:350')
+  env.advance(1)
+  objects.handlers.MP_WorldCellState({ cellKey = 'balmora, guild of mages' })
+  check('OT3-1676: a resend of that state counts nothing', env.calls.testSet['crossState'] == '1:350')
+  objects.noteCellChange('3,-9')
+  env.advance(0.05)
+  objects.handlers.MP_WorldCellState({ cellKey = '3,-9' })
+  check('OT3-1676: totals run on (2 crossings, 400 ms)', env.calls.testSet['crossState'] == '2:400')
+  local g = io.open('./openmw/files/data/scripts/mp/global.lua'):read('*a')
+  check('OT3-1676: global.lua starts the clock on the joined cell change',
+    g:find("objects.noteCellChange(key) -- OT3-1676", 1, true) ~= nil)
+  package.loaded['scripts.mp.objects'] = nil
+end
+
 check(string.format('no handler, tick or batch entry failed unexpectedly anywhere in this run (%d guard lines)', #guardLines),
   #guardLines == 0, table.concat(guardLines, '\n        '))
 print('\n' .. guardSummary .. hookLine)

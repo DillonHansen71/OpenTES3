@@ -22,6 +22,7 @@
 #include <components/esm3/loadcell.hpp>
 #include <components/loadinglistener/loadinglistener.hpp>
 #include <components/misc/convert.hpp>
+#include <components/misc/crosstiming.hpp>
 #include <components/misc/resourcehelpers.hpp>
 #include <components/vfs/manager.hpp>
 #include <components/resource/resourcesystem.hpp>
@@ -131,6 +132,75 @@ namespace
         return ptr.getClass().getCorrectedModel(ptr);
     }
 
+    // OT3-1676: ONE CELL CROSSING, TIMED (changeCellGrid / changeToInteriorCell). Wall ms, the
+    // StreamFS stall the crossing waited (the page's StreamFS.stats().stallMs, read twice per
+    // crossing), and the exclusive ms of NIF template misses, image misses and physics/navmesh
+    // inserts (Misc::CrossTiming). Published to globalThis.__omwCross as running totals; the page
+    // turns their 5 s deltas into crossMs= crossSfs= crossNif= crossTex= crossPhys=. A nested
+    // change (changeToExteriorCell -> changeCellGrid) is part of the outer crossing.
+    double crossSfsStallMs()
+    {
+#ifdef __EMSCRIPTEN__
+        return EM_ASM_DOUBLE({
+            var S = globalThis.StreamFS;
+            if (!S || typeof S.stats !== 'function')
+                return 0;
+            return +(S.stats().stallMs) || 0;
+        });
+#else
+        return 0.0;
+#endif
+    }
+
+    class CrossingTimer
+    {
+    public:
+        CrossingTimer()
+            : mOwn(Misc::CrossTiming::begin())
+        {
+            if (!mOwn)
+                return;
+            mStart = Misc::CrossTiming::Clock::now();
+            mSfs0 = crossSfsStallMs();
+        }
+        ~CrossingTimer()
+        {
+            if (!mOwn)
+                return;
+            Misc::CrossTiming::end();
+            const double ms
+                = std::chrono::duration<double, std::milli>(Misc::CrossTiming::Clock::now() - mStart).count();
+            const double sfs = std::max(0.0, crossSfsStallMs() - mSfs0);
+            const double* phase = Misc::CrossTiming::state().mMs;
+#ifdef __EMSCRIPTEN__
+            EM_ASM(
+                {
+                    var c = globalThis.__omwCross || (globalThis.__omwCross = {});
+                    c.n = (c.n || 0) + 1;
+                    c.ms = (c.ms || 0) + $0;
+                    c.sfs = (c.sfs || 0) + $1;
+                    c.nif = (c.nif || 0) + $2;
+                    c.tex = (c.tex || 0) + $3;
+                    c.phys = (c.phys || 0) + $4;
+                    c.t = performance.now();
+                },
+                ms, sfs, phase[Misc::CrossTiming::Nif], phase[Misc::CrossTiming::Tex],
+                phase[Misc::CrossTiming::Phys]);
+#else
+            (void)ms;
+            (void)sfs;
+            (void)phase;
+#endif
+        }
+        CrossingTimer(const CrossingTimer&) = delete;
+        CrossingTimer& operator=(const CrossingTimer&) = delete;
+
+    private:
+        bool mOwn;
+        Misc::CrossTiming::Clock::time_point mStart;
+        double mSfs0 = 0.0;
+    };
+
     // Null node meant to distinguish objects that aren't in the scene from paged objects
     // TODO: find a more clever way to make paging exclusion more reliable?
     static osg::ref_ptr<SceneUtil::PositionAttitudeTransform> pagedNode = new SceneUtil::PositionAttitudeTransform;
@@ -166,7 +236,10 @@ namespace
         world.applyLoopingParticles(ptr);
 
         if (!model.empty())
+        {
+            Misc::CrossTiming::Scope crossPhys(Misc::CrossTiming::Phys); // OT3-1676
             ptr.getClass().insertObject(ptr, model, rotation, physics);
+        }
 
         MWBase::Environment::get().getLuaManager()->objectAddedToScene(ptr);
     }
@@ -664,6 +737,7 @@ namespace MWWorld
         if (cellVariant.isExterior())
         {
             osg::ref_ptr<const ESMTerrain::LandObject> land = mRendering.getLandManager()->getLand(cellIndex);
+            Misc::CrossTiming::Scope crossPhys(Misc::CrossTiming::Phys); // OT3-1676: heightfield + navmesh
             const ESM::LandData* data = land ? land->getData(ESM::Land::DATA_VHGT) : nullptr;
             const int verts = ESM::getLandSize(worldspace);
             const int worldsize = ESM::getCellSize(worldspace);
@@ -966,6 +1040,7 @@ namespace MWWorld
 
     void Scene::changeCellGrid(const osg::Vec3f& pos, ESM::ExteriorCellLocation playerCellIndex, bool changeEvent)
     {
+        const CrossingTimer crossing; // OT3-1676
         const int halfGridSize
             = isEsm4Ext(playerCellIndex.mWorldspace) ? Constants::ESM4CellGridRadius : Constants::CellGridRadius;
         auto navigatorUpdateGuard = mNavigator.makeUpdateGuard();
@@ -1373,6 +1448,7 @@ namespace MWWorld
     void Scene::changeToInteriorCell(
         std::string_view cellName, const ESM::Position& position, bool adjustPlayerPos, bool changeEvent)
     {
+        const CrossingTimer crossing; // OT3-1676
         CellStore& cell = mWorld.getWorldModel().getInterior(cellName);
         bool useFading = (mCurrentCell != nullptr);
         if (useFading)
@@ -1490,6 +1566,7 @@ namespace MWWorld
         cell.forEach(insertVisitor);
         insertVisitor.insert(
             [&](const MWWorld::Ptr& ptr) { addObject(ptr, mWorld, mPagedRefs, *mPhysics, mRendering); });
+        Misc::CrossTiming::Scope crossPhys(Misc::CrossTiming::Phys); // OT3-1676: the navmesh inserts
         insertVisitor.insert([&](const MWWorld::Ptr& ptr) {
             addObject(ptr, mWorld, *mPhysics, mLowestPoint, isInterior, mNavigator, navigatorUpdateGuard);
         });

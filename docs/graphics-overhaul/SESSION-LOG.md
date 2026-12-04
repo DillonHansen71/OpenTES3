@@ -2479,3 +2479,21 @@ Bake running (hotfix 13): nothing executed beyond reads and `bash -n`. Found the
 `~/opentes3-work/bin/em-syn.sh` (`.bak` kept), added a compile_commands.json mode, and drafted (not applied)
 `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` + a Dockerfile copy line. Details: compile-gap.md "pass 220". Queue
 unchanged; em-syn still needs the one-time emsdk copy after the bake.
+
+---
+
+## 2026-12-04: OT3-1676 implemented (X1, diagnostics only, approved for this pass)
+
+Per-crossing timing on the `[telemetry]` line, no visual change. The engine times each crossing
+(`Scene::changeCellGrid` / `changeToInteriorCell`, RAII `CrossingTimer`): wall ms, the StreamFS stall waited inside it
+(`StreamFS.stats().stallMs`, read twice per crossing), and the exclusive ms of NIF template misses
+(`SceneManager::getTemplate`), image read+decode misses (`ImageManager::getImage`) and physics/navmesh inserts
+(new header-only `components/misc/crosstiming.hpp`; a scope outside a crossing is one branch, nothing per frame).
+Running totals go to `globalThis.__omwCross` (one EM_ASM per crossing). `objects.lua` publishes `state.crossState =
+'n:ms'` (cell change noted in `global.lua` puppetTick -> first WorldCellState for that cell applied). The page prints the
+5 s deltas as `crossN= crossMs= crossSfs= crossNif= crossTex= crossPhys=` and `crossState=`, only in a window with a
+crossing (never the first, which holds the boot load). `crossSfs` is a share of the others, not on top; GL upload is not
+in `crossTex` (it happens at the first draw). `deploy/mp-health.py` sums them ("cell crossings: N, mean ..."); the
+`/clientlog` parsers in `server/src/net/http.ts` are unchanged and read the same values with the fields present.
+Tests: `server/test/crosstelemetry.test.ts` (6, fail before), Lua runner 4394/0 (6 new), syn-hooks ok both ways on the
+four C++ files, emasm-args/emexports/glperf/mphealth pass, tsc clean. Needs an engine rebake; then s1549 reads it.

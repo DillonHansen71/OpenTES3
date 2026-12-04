@@ -1540,6 +1540,7 @@ local function puppetTick()
             -- threw lost the cell change for the ones after it (no retry).
             guard.step('puppetTick.refreshVisibility', refreshVisibility)
             if net.state == 'Joined' then
+                objects.noteCellChange(key) -- OT3-1676: crossState= starts here
                 guard.step('puppetTick.quests.onCellChanged', quests.onCellChanged)
                 guard.step('puppetTick.worldmp.onCellEntered', worldmp.onCellEntered, key)
             end

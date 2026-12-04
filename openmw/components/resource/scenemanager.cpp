@@ -38,6 +38,7 @@
 #include <components/nif/niffile.hpp>
 
 #include <components/misc/algorithm.hpp>
+#include <components/misc/crosstiming.hpp>
 #include <components/misc/osguservalues.hpp>
 #include <components/misc/pathhelpers.hpp>
 #include <components/misc/strings/algorithm.hpp>
@@ -1094,6 +1095,8 @@ namespace Resource
             return osg::ref_ptr<const osg::Node>(static_cast<osg::Node*>(obj.get()));
         else
         {
+            // OT3-1676: a miss inside a cell crossing counts as crossNif= (its textures as crossTex=).
+            Misc::CrossTiming::Scope crossNif(Misc::CrossTiming::Nif);
             // A texture cut off mid-read, or this file itself, must not leave a cached template: every
             // instance would share the purple (or the error marker) until the cache expired.
             const unsigned failures = transientLoadFailures();

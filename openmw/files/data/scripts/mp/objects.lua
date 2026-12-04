@@ -2867,6 +2867,24 @@ end
 -- container and enabled ref after it in the cell -- on every resend. A section that is not a
 -- table at all is skipped (sectionOf), the others still apply.
 local function sectionOf(t) return type(t) == 'table' and t or {} end
+
+-- OT3-1676: crossState= on the page's [telemetry] line: real ms from this client's cell change
+-- (global.lua puppetTick, the moment it tells the server) to the server's WorldCellState for that
+-- cell being applied. Published as running totals 'n:ms' (state.crossState); the page takes the 5 s
+-- delta. Only the first state for the new cell counts; a later resend or a neighbour cell does not.
+local crossState = { key = nil, t0 = 0, n = 0, ms = 0 }
+function objects.noteCellChange(key)
+    crossState.key = key ~= nil and string.lower(tostring(key)) or nil
+    crossState.t0 = core.getRealTime()
+end
+local function noteCellStateApplied(cellKey)
+    if crossState.key == nil or type(cellKey) ~= 'string' or string.lower(cellKey) ~= crossState.key then return end
+    crossState.key = nil
+    crossState.n = crossState.n + 1
+    crossState.ms = crossState.ms + math.max(0, (core.getRealTime() - crossState.t0) * 1000)
+    pcall(function() mp.set('crossState', tostring(crossState.n) .. ':' .. tostring(math.floor(crossState.ms + 0.5))) end)
+end
+
 handlers.MP_WorldCellState = function(data)
     local named = {}
     for _, place in ipairs(sectionOf(data.placed)) do
@@ -3010,6 +3028,7 @@ handlers.MP_WorldCellState = function(data)
             end)
         end
     end
+    noteCellStateApplied(data.cellKey) -- OT3-1676
 end
 
 -- OT3-723: MIRROR THE CHARACTER'S VIEW INTO THIS ENGINE. World::enable records a script note

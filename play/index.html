@@ -626,6 +626,29 @@ function omwBootResourceMarks(entries){
    if (!(share >= 0)) return '';
    return ' uw=' + Math.min(1, share).toFixed(3);
  }
+ // OT3-1676: WHAT THE CELL CROSSINGS OF THIS WINDOW COST. The engine keeps running totals in
+ // globalThis.__omwCross (scene.cpp CrossingTimer, one write per crossing): n, ms (wall time of
+ // changeCellGrid / changeToInteriorCell), sfs (StreamFS stall waited inside it; part of the others,
+ // not on top), nif / tex / phys (exclusive ms of NIF template misses, image read+decode misses,
+ // physics + navmesh inserts). objects.lua publishes state.crossState = 'n:ms' (cell change -> the
+ // server's state for that cell applied). Snap one window, then the delta against the last one:
+ // '' in a window with no crossing (and in the first one, which holds the boot load).
+ function omwCrossSnap(c, st){
+   var num = function(v){ v = +v; return isFinite(v) && v > 0 ? v : 0; };
+   var p = String(st || '').split(':');
+   return { n: num(c && c.n), ms: num(c && c.ms), sfs: num(c && c.sfs), nif: num(c && c.nif), tex: num(c && c.tex),
+     phys: num(c && c.phys), sn: num(p[0]), sms: num(p[1]) };
+ }
+ function omwCrossTelemetry(a, b){
+   if (!a || !b) return '';
+   var d = function(k){ return Math.max(0, Math.round(b[k] - a[k])); };
+   var out = '';
+   if (b.n > a.n)
+     out += ' crossN=' + d('n') + ' crossMs=' + d('ms') + ' crossSfs=' + d('sfs') + ' crossNif=' + d('nif')
+       + ' crossTex=' + d('tex') + ' crossPhys=' + d('phys');
+   if (b.sn > a.sn) out += ' crossState=' + d('sms');
+   return out;
+ }
  // ?noactors=1 (QA, OT3-1108): hide every actor and the player in the main view, each frame (a menu
  // restores the cull mask it saved). Needs a TEST_HOOKS engine; a release one has no such export.
  function omwNoActors(search, M){
@@ -1187,6 +1210,7 @@ function omwBootResourceMarks(entries){
    }
    var div = [], snaps = 0, lastSnap = '', prev = null, lastSent = Date.now();
    var lastUw = null; // OT3-1340: the previous window's globalThis.__omwUw
+   var lastCross = null; // OT3-1676: the previous window's crossing totals (omwCrossSnap)
    var lastActorDraws = null; // OT3-1108: the previous window's globalThis.__omwActorDraws
    function st(){ return (window.omw && window.omw.state) || {}; }
    // NPC AGREEMENT, live: each alive actor this screen draws (the probe mirror, its own copy)
@@ -1345,6 +1369,7 @@ function omwBootResourceMarks(entries){
        + omwAtlasTelemetry(globalThis.__omwAtlas) // OT3-1069: the texture atlas, on or off, and its memory
        + omwActorDrawsTelemetry(lastActorDraws, (lastActorDraws = globalThis.__omwActorDraws || null)) // OT3-1108
        + omwUwTelemetry(lastUw, (lastUw = globalThis.__omwUw ? { frame: globalThis.__omwUw.frame, uw: globalThis.__omwUw.uw } : null)) // OT3-1340
+       + omwCrossTelemetry(lastCross, (lastCross = omwCrossSnap(globalThis.__omwCross, s.crossState))) // OT3-1676
        + (document.hidden || wasHidden ? ' hidden=1' : '') + (sfsD ? ' sfsMiss=' + sfsD.m + ' sfsStallMs=' + sfsD.ms + ' sfsWarm=' + (sfs.warmed || 0) + (sfs.warmErr ? ' sfsWarmErr=' + String(sfs.warmErr).replace(/\s+/g, '_') : '') + (sfs.warmDone ? ' sfsWarmDone=1' : '') + (sfs.cacheSlow ? ' sfsCacheSlow=1' : '') + (sfs.store ? ' sfsStore=' + sfs.store : '') + (sfs.pfFiles ? ' sfsPf=' + sfs.pfFiles + '/' + (sfs.pfFetched || 0) : '') + (sfs.readErrors ? ' sfsReadErr=' + sfs.readErrors : '') + ' sfsSlow=' + sfsD.slow + (sfsD.slow ? ' sfsSlowPf=' + sfsD.pf + '/' + sfsD.nopf : '') + (slowTop ? ' sfsSlowTop=' + slowTop : '') + (sfs.roomMb !== undefined ? ' sfsRoomMb=' + sfs.roomMb : '') + ' sfsEvict=' + (sfs.evictions || 0) + ' sfsLru=' + (sfs.cached || 0) + '/' + (sfs.lruMax || 0) : '')
        + ' div p50=' + q(0.5) + ' p95=' + q(0.95) + ' max=' + q(0.999) + ' n=' + div.length
        + ' snaps=' + snaps + ' actorBatches/s=' + rate('a') + ' moves/s=' + rate('m')
