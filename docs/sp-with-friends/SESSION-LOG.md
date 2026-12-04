@@ -1368,3 +1368,13 @@ shared actor:
 - **Found and fixed 190 (OT3-1680):** the OnDeath double PCRaiseRank in sjoringScript and enoHlaaluScript was
   flagged multi_step + no_cause. The character's own kill is now the cause, and it allows two steps. Next finding 191.
 
+
+## Pass 142 (2026-12-04): observe-mode stat/progression checks against honest retail script paths
+
+Scanned every SCPT and INFO result in the three ESMs for player stat, level, spell, faction, reputation and bounty writes.
+- Factions: only kill-gated (190) and journal-backed scripts raise rank; `expelledMG` (PCClearExpelled) is attached to nothing.
+- Attributes/skills: dialogue rewards are 1-5 points (inside the bucket and the 15-point signal). Vampirism's onset: finding 191, fixed. Bittercup: finding 192, open.
+- Level: no retail SetLevel on the player.
+- Spells: the uncaused AddSpell paths (vampire onset, werewolf rings/change, Corprus on Dagoth Gares' death) only count `spell_add{result=uncaused}` (metric + info log, no anomaly); corprus is covered by OT3-616. Not a player-visible false positive; left as is.
+- Reputation: ModReputation is journal-backed or the guild-master kill; the window budget holds/pays it (finding 043).
+- Bounty: every lowering is a guard or scanned fixer (052); unchanged.

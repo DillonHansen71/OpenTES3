@@ -278,6 +278,10 @@ export interface Player {
    *  refills (playerstate.ts settleHeldReputation). */
   repHeld?: number;
   statDeclared?: { attributes?: Record<string, number>; skills?: Record<string, number> };
+  /** Finding 191: big one-step raises waiting a moment for the learned ability that explains them,
+   *  and when an ability fortifying a stat ("attributes:strength", "skills:*") was learned. */
+  statRaiseHeld?: { field: 'attributes' | 'skills'; key: string; from: number; to: number; at: number }[];
+  abilityFortAt?: Record<string, number>;
   // #359: Σ(magnitude) of PlayerActiveSpells adds in the current window (playerstate.ts).
   activeMagWindowAt?: number;
   activeMagInWindow?: number;

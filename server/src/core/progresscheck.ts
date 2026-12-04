@@ -67,12 +67,21 @@ export const progressCheck = {
     this.sweep(p, now);
     const s = stateOf(p);
     if ((s.levelAt !== undefined && now - s.levelAt <= ATTR_LEVEL_MS)
-      || causes.some((c) => c === 'quest' || c === 'dialogue' || c === 'activate' || c === 'level' || c === 'item')) {
+      || causes.some((c) => c === 'quest' || c === 'dialogue' || c === 'activate' || c === 'level' || c === 'item' || c === 'ability')) {
       metrics.progressCheck.inc({ kind: 'attr_ok' });
       return;
     }
     // the level-up may be declared a moment AFTER its attributes: judged by sweep()
     if (s.attrPending.length < 16) s.attrPending.push({ key, at: now });
+  },
+
+  /** Finding 191: a learned ability fortifying `key` explains its rise (it reaches the base). */
+  explainAttr(p: Player, key: string): void {
+    const s = states.get(p);
+    if (!s) return;
+    const before = s.attrPending.length;
+    s.attrPending = s.attrPending.filter((a) => a.key !== key);
+    for (let i = s.attrPending.length; i < before; i++) metrics.progressCheck.inc({ kind: 'attr_ok' });
   },
 
   /** Judge attribute rises whose level-up window has closed. */

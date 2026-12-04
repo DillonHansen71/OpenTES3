@@ -1016,6 +1016,70 @@ function spendBucket(player: Player, key: string, want: number, nowMs: number): 
   return grant;
 }
 
+// FINDING 191: A LEARNED ABILITY IS A CAUSE FOR A BIG RAISE. The engine applies an ability's
+// Fortify Attribute / Fortify Skill to the BASE (finding 063), so learning one is a one-step raise
+// past STAT_IMPLAUSIBLE_STEP: vampirism's onset (Vampire_<clan>_PC, a global script three game days
+// after the disease, no dialogue, quest or activation) declared +20 Strength/Willpower/Speed and +30
+// on eight skills, eleven stat_raise anomalies on an honest account. The attributes reach the server
+// a frame BEFORE the spellbook (mpSpellbookOut goes through global), so a big raise is held for
+// ABILITY_RAISE_MS: a fresh ability (SPEL type 1) whose effects fortify that stat clears it, and
+// whatever is still held after the window is noted as before. An ability learned first explains a
+// raise that lands within the window. Skills: the content table keeps the effect's attribute byte
+// only, so any Fortify Skill ability explains a skill raise (the ability itself is a content id the
+// spellbook checks bound).
+export const ABILITY_RAISE_MS = 10_000;
+const FORTIFY_ATTRIBUTE = 79;
+const FORTIFY_SKILL = 83;
+const ATTRIBUTE_INDEX = ['strength', 'intelligence', 'willpower', 'agility', 'speed', 'endurance', 'personality', 'luck'];
+
+function abilityFortifies(ctx: StateCtx, id: string): string[] {
+  if (ctx.spellType?.(id) !== 1) return [];
+  const out: string[] = [];
+  for (const [e, a] of cureCheck.effectsOf?.(id) ?? []) {
+    if (e === FORTIFY_ATTRIBUTE && ATTRIBUTE_INDEX[a] !== undefined) out.push(`attributes:${ATTRIBUTE_INDEX[a]}`);
+    else if (e === FORTIFY_SKILL) out.push('skills:*');
+  }
+  return out;
+}
+
+function abilityExplains(player: Player, field: 'attributes' | 'skills', key: string, nowMs: number): boolean {
+  const at = player.abilityFortAt;
+  if (!at) return false;
+  const t = field === 'skills' ? at['skills:*'] : at[`attributes:${key}`];
+  return t !== undefined && nowMs - t <= ABILITY_RAISE_MS;
+}
+
+function holdStatRaise(ctx: StateCtx, player: Player, field: 'attributes' | 'skills', key: string, from: number, to: number, nowMs: number): void {
+  if (abilityExplains(player, field, key, nowMs)) { metrics.implausibleGains.inc({ kind: 'stat_raise_ability' }); return; }
+  const held = (player.statRaiseHeld ??= []);
+  if (held.length >= 32) { noteGain(ctx, player, 'stat_raise', { field, key, from, to }); return; }
+  held.push({ field, key, from, to, at: nowMs });
+}
+
+/** Notes the held big raises no ability explained within the window (all of them when `all`). */
+export function judgeHeldStatRaises(ctx: StateCtx, player: Player, all = false, nowMs = Date.now()): void {
+  const held = player.statRaiseHeld;
+  if (!held) return;
+  const keep = [];
+  for (const h of held) {
+    if (abilityExplains(player, h.field, h.key, nowMs)) { metrics.implausibleGains.inc({ kind: 'stat_raise_ability' }); continue; }
+    if (!all && nowMs - h.at <= ABILITY_RAISE_MS) { keep.push(h); continue; }
+    noteGain(ctx, player, 'stat_raise', { field: h.field, key: h.key, from: h.from, to: h.to });
+  }
+  if (keep.length > 0) player.statRaiseHeld = keep;
+  else delete player.statRaiseHeld;
+}
+
+function noteAbilitiesLearned(ctx: StateCtx, player: Player, ids: readonly string[], nowMs: number): void {
+  for (const id of ids) {
+    for (const k of abilityFortifies(ctx, id)) {
+      (player.abilityFortAt ??= {})[k] = nowMs;
+      if (k.startsWith('attributes:')) progressCheck.explainAttr(player, k.slice('attributes:'.length));
+    }
+  }
+  if (player.abilityFortAt) judgeHeldStatRaises(ctx, player, false, nowMs);
+}
+
 function handleNumberMap(ctx: StateCtx, player: Player, body: LTable, field: 'attributes' | 'skills'): boolean {
   // The first declaration (no baseline) is accepted as chargen's.
   const had = ctx.store.getCached(player.charId)?.stats?.[field];
@@ -1039,7 +1103,10 @@ function handleNumberMap(ctx: StateCtx, player: Player, body: LTable, field: 'at
       if (k.endsWith('_damage')) continue;
       const from = had![k] ?? 0;
       if (v - (declared[k] ?? 0) > STAT_IMPLAUSIBLE_STEP) {
-        noteGain(ctx, player, 'stat_raise', { field, key: k, from: declared[k] ?? 0, to: v });
+        // Finding 191: a learned ability's points land on the base in one step (vampirism's
+        // onset: +20 to three attributes, +30 to eight skills, from a timed global script with
+        // no other cause). Judged once its spellbook add has had time to arrive.
+        holdStatRaise(ctx, player, field, k, declared[k] ?? 0, v, nowMs);
       }
       if (v <= from) continue;
       const grant = spendBucket(player, `${field}:${k}`, v - from, nowMs);
@@ -1055,6 +1122,7 @@ function handleNumberMap(ctx: StateCtx, player: Player, body: LTable, field: 'at
     for (const [k, v] of Object.entries(map)) {
       if (k.endsWith('_damage') || v <= (had![k] ?? 0)) continue;
       if (field === 'skills') rose += Math.floor(v) - Math.floor(had![k] ?? 0);
+      else if (abilityExplains(player, 'attributes', k, nowMs)) progressCheck.noteAttrRise(player, k, ['ability']);
       else progressCheck.noteAttrRise(player, k, cureCheck.causes(player));
     }
     if (field === 'skills') progressCheck.noteSkillRise(player, rose);
@@ -1543,6 +1611,7 @@ function handleSpellbook(ctx: StateCtx, player: Player, body: LTable): boolean {
       if (refused.length > 0) fresh = fresh.filter((id) => !refused.includes(id));
     }
     if (fresh.length > 0) {
+      noteAbilitiesLearned(ctx, player, fresh, Date.now()); // finding 191
       progressCheck.noteSpellAdd(player, fresh, cureCheck.causes(player),
         player.inChargen === true || ctx.store.getCached(player.charId)?.stats?.level === undefined);
     }
@@ -3426,6 +3495,7 @@ const HANDLERS: Record<string, (ctx: StateCtx, player: Player, body: LTable) => 
 export function handleStateEvent(ctx: StateCtx, player: Player, name: string, value: LValue | undefined): boolean {
   // OT3-278: what the raise bucket (progression) and the inventory budget (false-positives F3)
   // held back is paid out as each refills; one AvatarState covers both.
+  if (player.statRaiseHeld) judgeHeldStatRaises(ctx, player); // finding 191
   const statsSettled = !!player.statPending && settlePendingStats(ctx, player);
   const invSettled = !!player.invHeld && name !== 'PlayerInventory' && settleHeldInventory(ctx, player);
   if (player.repHeld !== undefined && name !== 'PlayerLevel') settleHeldReputation(ctx, player); // OT3-1063 (finding 043)
