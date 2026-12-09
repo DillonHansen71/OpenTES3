@@ -1399,6 +1399,9 @@ handlers.MP_JournalSync = function(data)
     if type(data.factionReactions) == 'table' then guard.entry('JournalSync.factionReactions', quests.applyReactions, data.factionReactions) end -- OT3-278 (state F7)
     journalSynced = true
     syncEpoch = epoch
+    -- OT3-1669 (finding 186): objects that went active before the journal arrived (a relog into the
+    -- Heart chamber) are held now, from the journal just restored.
+    guard.entry('JournalSync.stageanims', require('scripts.mp.stageanims').recheck, function(q) return journal[q] end)
     carry = nil
     local nResent = 0
     for questId, index in pairs(resend) do

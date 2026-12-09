@@ -40,3 +40,12 @@
   priority) on attach and on every activation. No C++ change. Proof: Lua runner (finding 186), the test above,
   scenario s1579 (written, not run; logs `[mp] stageanim held in_akulakhan00 death1 completion=...`). Needs an
   engine rebake. Status: **fixed, unbaked.**
+
+- **Proof 13 (2026-12-04, ~/opentes3-work/logs/proof13b.out): s1579 FAILED twice, the fix was incomplete.** After A's
+  relog into the chamber the client logged no `[mp] stageanim` line at all. The cause: a relog boots straight into
+  Akulakhan's Chamber, so the cell (and its activators) goes active BEFORE `MP_JournalSync` restores the journal;
+  `onObjectActive` read `c3_destroydagoth` at 0 and never looked again. The scenario is right; the fix was wrong.
+  **Follow-up fix (OT3-1669):** `stageanims.lua` keeps each listed object it left alone, and `quests.lua` calls
+  `stageanims.recheck` right after the journal sync, reading the restored journal (its own cache, as an engine apply
+  can still be queued) beside the engine's stage. Lua runner: 4 new finding-186 checks (fail before: no `recheck`).
+  Needs an engine rebake; s1579 is its proof. Status: **fixed, unbaked.**

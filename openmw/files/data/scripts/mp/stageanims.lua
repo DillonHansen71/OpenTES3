@@ -30,6 +30,12 @@ local function index()
     end
 end
 
+-- Listed objects that became active while this character's journal did not (yet) reach their stage.
+-- A relog into the chamber loads the cell BEFORE MP_JournalSync restores the journal, so the first
+-- onObjectActive always reads stage 0 (proof 13: s1579 logged no hold at all). M.recheck(), called
+-- once the journal is synced, runs them again.
+local waiting = {}
+
 local function lower(s) return type(s) == 'string' and string.lower(s) or nil end
 
 -- The group this object must hold at its end for a character whose journal reads stageOf(quest),
@@ -45,12 +51,12 @@ function M.wanted(recordId, recordScript, stageOf)
     return nil
 end
 
--- global onObjectActive
-function M.onObjectActive(obj)
+-- global onObjectActive. known: optional quest -> stage of the journal the server restored (quests.lua's
+-- cache), read beside the engine's own stage: an apply can still be queued when the recheck runs.
+function M.onObjectActive(obj, known)
     local world = require('openmw.world')
     local types = require('openmw.types')
-    local player = world.players and world.players[1]
-    if not player or not obj or not obj.recordId then return false end
+    if not obj or not obj.recordId then return false end
     index()
     local rid = lower(obj.recordId)
     local recScript = nil
@@ -60,12 +66,16 @@ function M.onObjectActive(obj)
         recScript = ok and rec and lower(rec.mwscript) or nil
         if not recScript or not byScript[recScript] then return false end
     end
-    local quests = types.Player.quests(player)
+    local player = world.players and world.players[1]
+    local quests = player and types.Player.quests(player) or {}
     local group = M.wanted(rid, recScript, function(q)
         local qq = quests[q]
-        return qq and qq.stage or 0
+        local st = qq and qq.stage or 0
+        local k = known and tonumber(known(q)) or 0
+        return math.max(st, k or 0)
     end)
-    if not group then return false end
+    if not group then waiting[obj] = true; return false end
+    waiting[obj] = nil
     print('[mp] stageanim hold ' .. rid .. ' ' .. group)
     if obj:hasScript(M.SELF_SCRIPT) then
         obj:sendEvent('MP_StageAnimEnd', { group = group })
@@ -73,6 +83,19 @@ function M.onObjectActive(obj)
         obj:addScript(M.SELF_SCRIPT, { group = group })
     end
     return true
+end
+
+-- quests.lua, right after MP_JournalSync is applied: hold what the journal now says was played.
+function M.recheck(known)
+    if next(waiting) == nil then return 0 end
+    local list = waiting
+    waiting = {}
+    local n = 0
+    for obj in pairs(list) do
+        local okv, valid = pcall(function() return obj:isValid() and obj.cell ~= nil end)
+        if okv and valid and M.onObjectActive(obj, known) then n = n + 1 end
+    end
+    return n
 end
 
 return M

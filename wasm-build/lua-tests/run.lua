@@ -26893,6 +26893,28 @@ do
   local br = obj('in_dagoth_bridge00')
   check('finding 186: past the stage, the bridge too', sa.onObjectActive(br) == true and br.added[1].group == 'death1')
   check('finding 186: an unlisted object is not touched', sa.onObjectActive(obj('in_akulakhan01')) == false)
+  -- proof 13 (s1579): a relog loads the chamber before MP_JournalSync, so the first look reads stage 0.
+  stage = 0
+  local ak2 = obj('in_akulakhan00')
+  function ak2:isValid() return true end
+  ak2.cell = { name = "Akulakhan's Chamber" }
+  local gone = obj('in_dagoth_bridge00')
+  function gone:isValid() return false end
+  check('finding 186: active before the journal sync: not held yet', sa.onObjectActive(ak2) == false and sa.onObjectActive(gone) == false)
+  stage = 20
+  check('finding 186: the journal sync re-checks it and holds Death1 (a vanished one is skipped)',
+    sa.recheck() == 1 and ak2.added[1] and ak2.added[1].group == 'death1' and #gone.added == 0)
+  check('finding 186: a second recheck does nothing', sa.recheck() == 0)
+  local q = io.open('./openmw/files/data/scripts/mp/quests.lua'):read('*a')
+  check('finding 186: quests.lua re-checks right after the journal sync',
+    q:find("journalSynced = true\n    syncEpoch = epoch\n[^\n]*\n[^\n]*\n    guard.entry%('JournalSync.stageanims', require%('scripts.mp.stageanims'%).recheck, function%(q%) return journal%[q%] end%)") ~= nil)
+  -- the apply can still be queued (no player object yet): the server's restored journal decides.
+  stage = 0
+  local ak3 = obj('in_akulakhan00')
+  function ak3:isValid() return true end
+  ak3.cell = {}
+  sa.onObjectActive(ak3)
+  check('finding 186: the restored journal (engine apply still queued) holds it', sa.recheck(function(q) return q == 'c3_destroydagoth' and 20 or nil end) == 1)
   W.players = {}
   check('finding 186: no player (the peer), nothing', sa.onObjectActive(obj('in_akulakhan00')) == false)
   W.players, T.Player = savedPlayers, savedPlayer
