@@ -2573,3 +2573,9 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   wg_perf.hpp, wg_perf_test.cpp, wgpu_scene.cpp timer hunks -> OT3-1503 (WT1). The "FL1" label in passes 182-246 was wrong: those
   hunks are OT3-1506. OT3-1505 (FL1, ICO flush) is OUT and has no diff anywhere in ~/opentes3-work or the OSG patch. Bundle note,
   INDEX rank-1 line and proof plan corrected; commit list OT3-1502/1503/1506/1510/1513/1514 was already right.
+
+- Pass 248 (2026-12-09): FL1 (OT3-1505) draft written: `~/opentes3-work/gfx-diffs-combined/fl1-osg.diff` (sha `8eabff04dcaa`,
+  OSG include/osg/BufferObject + src/osg/BufferObject.cpp; applies clean alone and appended to osg-emscripten.patch) and
+  `fl1-osgflushskip.test.ts` (srcMatch; red on the current patch, green with FL1 appended). Design fixed: the time-out re-arms
+  the flag (later sets' pending orphans are uncounted). Rebuild path: apply the hunk alone to deps/src/osg (fetch-deps.sh skips
+  an already-patched tree), build-deps.sh osg, builder64 rebuild, engine rebake; no peer rebuild. Not applied, not baked.

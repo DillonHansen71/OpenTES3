@@ -62,6 +62,40 @@ Area: performance (OSG). Tickets: OT3-1505 (FL1), OT3-1513 (SG2, after SG1), OT3
 - Target: `GLBufferObjectManager::flushDeletedGLObjects` self time from 0.37-0.46 ms to under 0.05 ms in a static
   scene (Dec 1 profile method, `*.cpuprofile` with `openmw.js.symbols`), both renderers.
 
+### FL1 draft diff (pass 248): `~/opentes3-work/gfx-diffs-combined/fl1-osg.diff` (sha256 `8eabff04dcaa`)
+
+- **What it changes** (OSG `a827840`, two files the current patch does not touch, so it appends cleanly to
+  `wasm-build/patches/osg-emscripten.patch`; `git apply --check` on a clean OSG tree: ok, alone and appended):
+  `include/osg/BufferObject`: `#include <atomic>`, `std::atomic<bool> _pendingFlush` in `GLBufferObjectManager`,
+  public `notifyPendingOrphan()`. `src/osg/BufferObject.cpp`: ctor inits the flag; `GLBufferObjectSet::orphan`
+  calls `_parent->notifyPendingOrphan()` after the pending push; `flushDeletedGLObjects` returns early when
+  `!_pendingFlush.exchange(false) && _numOrphanedGLBufferObjects == 0`, and re-arms the flag when the set walk
+  stops on `availableTime` before the last set. Both under `#ifndef OSG_WEB_FLUSH_ALWAYS`.
+- **Design corrections against the section above:** only `orphan()` feeds the pending list; the other two pushes
+  (`handlePendingOrphandedGLBufferObjects`, `deleteAllGLBufferObjects`) bump `_numOrphanedGLBufferObjects`
+  themselves, which the early return already checks, so they need no flag. The real hole was the time-out: sets
+  after the cut-off still hold uncounted *pending* orphans, so the flag is re-armed there (the design said "partial
+  flush keeps it" for the wrong reason). Remaining cost: while orphans sit below the pool limit
+  (`curr <= max`; OpenMW leaves max at 0, so not in practice) the walk still runs each frame, same as stock.
+- **Static test draft:** `~/opentes3-work/gfx-diffs-combined/fl1-osgflushskip.test.ts` (`server/test/osgflushskip.test.ts`,
+  `srcMatch` on the patch: member, setter, ctor init, flag set right after the orphan push, the guarded early return,
+  the re-arm; skips when `wasm-build/` is absent). Checked on a scratch copy: fails on the current patch, passes with
+  FL1 appended. Host syntax check: no error on the new symbols (the host GL stub cannot compile all of OSG; the
+  real check is the emscripten build).
+- **How a rebuild picks it up (not done; needs the maintainer's go and the build lock):**
+  1. `cat fl1-osg.diff >> wasm-build/patches/osg-emscripten.patch` + the test, one commit `CL (OT3-1505): ...`.
+  2. `deps/src/osg` already carries the old patch, and `fetch-deps.sh` applies the patch all-or-nothing with
+     `--check` (it would print "already applied" and **silently skip FL1**). Apply `fl1-osg.diff` alone to
+     `deps/src/osg` (`git -C deps/src/osg apply fl1-osg.diff`), or `git -C deps/src/osg checkout .` and re-apply the
+     whole patch.
+  3. `OMW_WASM64=1 wasm-build/build-deps.sh osg` in `emscripten/emsdk:6.0.1` (`build_osg` -> `build-osg.sh`;
+     OSG only, about 10-20 min at JOBS=10, low RAM); restages `deps/wasm64/include/osg/BufferObject` + `libosg.a`.
+  4. `docker build -t openmw-builder64:1 -f Dockerfile.builder64 ...` (it `COPY deps/wasm64`; tag the old one
+     `:1-prev` first), then an engine rebake. The header changes `GLBufferObjectManager`'s layout, so the engine
+     must be rebuilt against it, never relinked alone. The native peer does not use this patch: no tier2 rebuild.
+  5. Proof: the FL1 bullet above (flush self time < 0.05 ms in a static scene; s989/s990/s1284 GPU memory flat).
+     Rides with SG2 (and UA1-b if taken) in the same builder rebuild.
+
 ## SG2 (OT3-1513, after SG1 ships): a flat StateGraph child list
 
 - `include/osgUtil/StateGraph` `ChildList` (`:46`, `std::map<const StateSet*, ref_ptr<StateGraph>>`): replace
@@ -126,7 +160,7 @@ Area: performance (OSG). Tickets: OT3-1505 (FL1), OT3-1513 (SG2, after SG1), OT3
   | pass104/br1.diff (standalone) | fails (wg_perf_test.cpp) | no: superseded | n/a |
   | pass104/au1.diff (standalone) | applies | not needed (superseded) | n/a |
   | pass108/ua1-step1-3.diff (standalone) | fails (webgpu-perf/wgsl tests, index.html) | no: superseded | n/a |
-  FL1 (OT3-1505) has **no diff anywhere**: not in rank1-all.diff, not in `~/opentes3-work` (no `*.diff`/`*.patch` names `flushDeletedGLObjects`, `_pendingFlush` or OT3-1505), not in `wasm-build/patches/osg-emscripten.patch`. It exists only as the design in the FL1 section above and needs the OSG patch + builder rebuild; it is not part of hotfix 14. The standalone pass-10x diffs are historical; bake from
+  FL1 (OT3-1505) had **no diff anywhere** until pass 248 (now `~/opentes3-work/gfx-diffs-combined/fl1-osg.diff`, see the FL1 draft section): not in rank1-all.diff, not in `~/opentes3-work` (no `*.diff`/`*.patch` names `flushDeletedGLObjects`, `_pendingFlush` or OT3-1505), not in `wasm-build/patches/osg-emscripten.patch`. It exists only as the design in the FL1 section above and needs the OSG patch + builder rebuild; it is not part of hotfix 14. The standalone pass-10x diffs are historical; bake from
   rank1-all.diff only, so no `*-r2.diff` was written. renderingmanager.cpp now syntax-checks on the host (syn-hooks
   stubs SDL), which pass 109 could not do. Server tests of the bundle were not rerun this pass (CPU kept light).
 - **No new frame-time evidence.** The newest logs (`proof13b.out` 12-05, `proof-8093645c*` 12-04,
