@@ -1649,3 +1649,16 @@ test('OT3-1476 pure: a script-started fork names its actor from the content tabl
   deps.recordOf = () => 'fargoth';
   assert.equal(h.forks.request({ cellKey: CELL, refKey: 'c:63:1', playerId: 1 }), 'forked');
 });
+
+test('OT3-1063 finding 196 pure: a friend who partied up mid-fight and saw the copy die takes the death (fact agrees with tally)', () => {
+  const h = harness();
+  assert.equal(h.forks.request(req(1)), 'forked', 'B fights alone: the fork has one member');
+  const K = h.keyOf('B')!;
+  // A (id 2) joins B's party after the first blow and follows B into K: a witness of the phase, not a member.
+  h.facts.set('A', { [CELL]: {} });
+  h.facts.set('C', { [CELL]: { [X]: { t: 'disabled' } } }); // C has its own fact on X: untouched
+  assert.equal(h.forks.onDeath({ cellKey: CELL, refKey: X, phase: K, witnesses: [1, 2, 3], deathNo: 1 }), true);
+  assert.deepEqual(h.facts.get('B')![CELL]![X], { t: 'dead' });
+  assert.deepEqual(h.facts.get('A')![CELL]![X], { t: 'dead' }, 'the mid-fight joiner\'s own world keeps the actor dead');
+  assert.deepEqual(h.facts.get('C')![CELL]![X], { t: 'disabled' }, 'a witness with its own fact keeps it');
+});

@@ -128,7 +128,10 @@ export interface ForkPlayer { id: number; charId: string; cellKey?: string; syst
 
 /** live: its variant fights; dead: it died in the fork (the fact waits for the fork's end);
  *  gone: its variant was retired without a death (it goes back to the world). */
-export interface ForkActor { refKey: string; recordId?: string; state: 'live' | 'dead' | 'gone'; /** the variant's last seen health (OT3-363) */ hp?: { c: number; b: number } }
+export interface ForkActor { refKey: string; recordId?: string; state: 'live' | 'dead' | 'gone'; /** the variant's last seen health (OT3-363) */ hp?: { c: number; b: number };
+  /** OT3-1063 finding 196: characters who saw the copy die in the fork's phase without being
+   *  members (a friend who partied up mid-fight and follows a member, OT3-273). */
+  witnesses?: string[] }
 
 export interface Fork {
   id: string;
@@ -421,6 +424,20 @@ export class PhaseForks {
     // death paid no quest loot (questloot.ts returns without a record): Barilzar's Mazed Band never
     // came, and his corpse refused the take as absent_in_phase. The death names the record.
     if (!a.recordId && d.recordId) a.recordId = d.recordId.toLowerCase();
+    // OT3-1063 FINDING 196: A FRIEND WHO PARTIED UP MID-FIGHT. The fork's members are fixed when
+    // it starts (the attacker and the party then); a friend invited after the first blow follows
+    // the anchor into the fork's phase (partyphase.ts), fights the copy, and worldstate's
+    // variantDeath bumped their per-character tally as a witness of the phase. The `dead` fact
+    // went to the members only, so the actor stood again in that friend's own world with their
+    // GetDeadCount saying it was killed (finding 163's mismatch, through a fork). Every human
+    // witness in the fork's phase takes the death with the members.
+    const extra: string[] = [];
+    for (const id of d.witnesses) {
+      const w = this.deps.player(id);
+      if (!w || w.system === true || w.bot === true || f.members.includes(w.charId) || extra.includes(w.charId)) continue;
+      extra.push(w.charId);
+    }
+    if (extra.length) a.witnesses = extra;
     metrics.phaseForks.inc({ result: 'killed' });
     log('info', 'phase.fork_killed', { id: f.id, cellKey: f.cellKey, refKey: d.refKey, refId: a.recordId ?? d.recordId ?? null,
       held: [...f.actors.values()].some((x) => x.state === 'live') });
@@ -447,7 +464,14 @@ export class PhaseForks {
   private release(f: Fork, a: ForkActor): void {
     const holding = f.members.filter((c) => { const x = this.deps.facts(c, f.cellKey)?.[a.refKey]; return x?.t === 'forked' && x.id === f.id; });
     if (holding.length) this.deps.writeFacts(holding, f.cellKey, a.refKey, a.state === 'dead' ? { t: 'dead' } : undefined);
-    if (holding.length && a.state === 'dead') this.deps.onDead?.(holding, f.cellKey, a.refKey, a.recordId, 'fork');
+    // Finding 196: a non-member witness (loaded, no fact of their own on it yet) takes the death too.
+    const seen = a.state === 'dead' ? (a.witnesses ?? []).filter((c) => this.deps.allFacts(c) !== undefined && this.deps.facts(c, f.cellKey)?.[a.refKey] === undefined) : [];
+    if (seen.length) {
+      this.deps.writeFacts(seen, f.cellKey, a.refKey, { t: 'dead' });
+      log('info', 'phase.fork_death_witness', { id: f.id, cellKey: f.cellKey, refKey: a.refKey, witnesses: seen.length });
+    }
+    const credited = [...holding, ...seen];
+    if (credited.length && a.state === 'dead') this.deps.onDead?.(credited, f.cellKey, a.refKey, a.recordId, 'fork');
     for (const c of f.members) {
       if (holding.includes(c) || this.deps.allFacts(c) !== undefined) continue; // loaded: facts() answered for them
       this.deps.clearStored?.(c, f.cellKey, a.refKey, f.id);

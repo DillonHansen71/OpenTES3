@@ -1448,3 +1448,15 @@ No new finding (next is still 196). Each was read from the scenario, the fix it 
   now watches the untouched original; inviting C (a 3-member `partyUp`) is the follow-up if the run shows it matters.
   `s1580plan.test.ts` +1.
 All three: scenario only, no engine rebake, no peer rebuild; the next harness run of s1568/s1569/s1580 is the proof.
+
+## Pass 152 (2026-12-09): s1580's late joiner, and fight forks with friends
+
+- **s1580 (OT3-1220):** C is invited into the party (three members) before its join watch, so it shares
+  A's fight copy. `partyUp` takes the party's final size. `s1580plan.test.ts` +1. Scenario only.
+- **Fight forks hunted.** B beside A's fork sees and trades with the untouched original (the fork is
+  A's own world; by design). A copy's death credits members only (dead + tally), a quest NPC killed
+  in A's fork stays alive for B (B's quest unaffected). Partying mid-fight: **found 196 (OT3-1690,
+  fixed)** a joiner following the anchor into the fork got the tally but no dead fact. The reverse
+  order (the forked player follows the other's anchor) drops the fight (documented disengage);
+  noted in 196 as design. Next finding 197.
+
