@@ -1872,6 +1872,13 @@ local function dispatch(cmd)
         end
         -- M5: CAST a damaging spell at an NPC (castat:<recordId>:<magnitude>). Distinct from
         -- hitn: that is the melee path; this one goes through spelleffects.cpp.
+        -- OT3-1538 (s1581): castspellat:<spellId>:<recordId> -- the same magic path with a NAMED
+        -- shared spell (retail `light`, a Target spell its caster never receives), so the peer
+        -- applies it to the NPC it holds (combat.lua MP_CombatSpellHit).
+        local csSpell, csRec = cmd:match('^castspellat:([^:]+):(.+)$')
+        if csSpell then
+            core.sendGlobalEvent('mpTestCastAt', { record = csRec, spell = csSpell })
+        end
         local castRec, castMag = cmd:match('^castat:(.+):([%d.]+)$')
         if castRec then
             core.sendGlobalEvent('mpTestCastAt', { record = castRec, magnitude = tonumber(castMag) })

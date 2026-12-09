@@ -883,6 +883,15 @@ local function broadcastCell(cellKey, epoch, cell, now, live)
                         elapsed = (v.elapsed or 0) > 0 and v.elapsed or nil }
                 end
                 mp.sendEvent('ActorEffects', withAddr({ cellKey = cellKey, epoch = epoch, add = add, remove = remove, full = true }, obj))
+                -- @testhook begin (blanked out of release bakes: wasm-build/strip-testhooks.awk)
+                -- OT3-1538 (s1581's discriminator): the HOLDER's own Light on the actor, read before
+                -- any watcher is judged (0 here = the setup failed, not the replication).
+                if mp.isSystem and mp.isSystem() then
+                    local lm = 0
+                    pcall(function() local e = types.Actor.activeEffects(obj):getEffect('light'); lm = e and e.magnitude or 0 end)
+                    print(string.format('[npcfx] peer %s light=%s', tostring(obj.recordId), tostring(lm)))
+                end
+                -- @testhook end
             end
         end
 

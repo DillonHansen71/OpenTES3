@@ -17,8 +17,15 @@
 //               Both rows: inv > 0 (the effect is in the PUPPET's MagicEffects) and alpha <= 0.1
 //               (mp.testActorFade: what CharacterController::setVisibility gave the Animation).
 //   3. expiry   after the 30 s, both rows inv 0 and alpha >= 0.99 (no stuck fade).
-//   4. light    ordered to cast retail "light" (Light 20, self, 30 s). Both rows: light > 0 (the
-//               engine's setLightEffect reads exactly this magnitude).
+//   4. light    retail "light" is a TARGET spell (Light 20, area 30, 30 s; no retail spell carries
+//               Light on Self), so an ordered cast fires a bolt away from Fargoth and he never has it
+//               (proof 13: light 0 on both, a measurement fault, docs/graphics-overhaul/
+//               effects-s1581-npc-light-root-cause.md). Instead A casts it AT him (castspellat:, the
+//               castat: magic path with the named shared spell): the peer applies it to the NPC it
+//               holds (combat.lua MP_CombatSpellHit, activeSpells:add). Discriminator first: the
+//               peer's own `[npcfx] peer fargoth light=N` line (actors.lua @testhook); peer 0 = the
+//               setup failed, peer > 0 and a watcher 0 = a real replication bug. Then both rows:
+//               light > 0 (the engine's setLightEffect reads exactly this magnitude).
 // Every step faces Fargoth in first person on both watchers and saves a frame (frameStats on the
 // centre box, harness-out/s1581/), recorded with its mean colour: the frames are the picture, the
 // rows are the verdict (Fargoth walks, so a plate-free pixel bound would judge his path, not the fade).
@@ -45,7 +52,12 @@ export const timeoutMs = 20 * 60_000;
 
 export const NPC = 'fargoth';
 export const ORDER_SCRIPT = 'matchmakefons'; // client-class, no server special case (s1481 leg 7)
-export const SPELLS = { invis: 'invisibility', light: 'light' }; // retail, self, 30 s each
+export const SPELLS = { invis: 'invisibility', light: 'light' }; // retail, 30 s each
+/** Each retail spell's range (Morrowind.esm SPEL). Only a Self spell may go through ExplodeSpell: a
+ *  caster never receives its own Target/Touch spell (pinned by server/test/s1581plan.test.ts). */
+export const SPELL_RANGE = { invisibility: 'self', light: 'target' };
+/** The spells the scenario orders through ExplodeSpell (all Self). */
+export const EXPLODE_SPELLS = [SPELLS.invis];
 export const EFFECT_S = 30;
 const SEE_MS = 20_000;
 const SHOTS = join(ROOT, 'wasm-build', 'harness-out', 's1581');
@@ -87,6 +99,7 @@ async function see(ctx, c, step, out) {
 }
 
 async function order(ctx, a, spell) {
+  if (SPELL_RANGE[spell] !== 'self') throw new Error(`${spell} is ${SPELL_RANGE[spell]}-range: an ordered cast never lands on the caster`);
   const n = a.logMatches(/\[mp\] mpTestRunScript/).length;
   await a.cmd(`mwscriptas:${ORDER_SCRIPT}:${NPC}:ExplodeSpell "${spell}"`);
   await ctx.sleep(1_500);
@@ -116,7 +129,18 @@ export default async function run(ctx) {
     for (const c of [a, b]) await see(ctx, c, 'expired', findings);
   }
 
-  await order(ctx, a, SPELLS.light);
+  // Light: A's cast AT Fargoth; the peer applies it. The peer's own value is read first.
+  const peerLight = () => peerLines(ctx).map((l) => /\[npcfx\] peer (\S+) light=([\d.]+)/.exec(l))
+    .filter((m) => m && m[1].toLowerCase() === NPC).map((m) => Number(m[2]));
+  const before = peerLight().length;
+  await a.cmd(`castspellat:${SPELLS.light}:${NPC}`);
+  let peerMag = null;
+  for (const until = Date.now() + SEE_MS; Date.now() < until; await ctx.sleep(500)) {
+    const seen = peerLight().slice(before).filter((v) => v > 0);
+    if (seen.length) { peerMag = seen[seen.length - 1]; break; }
+  }
+  ctx.log(`  light: castAt ${await a.eval('String(window.omw.state.castAt||"")')}; peer light ${peerMag ?? '0 / no line'}`);
+  assert.ok(peerMag > 0, `MEASUREMENT: the peer never had Light on ${NPC} (no [npcfx] peer line > 0), so the watchers cannot be judged`);
   for (const c of [a, b]) await see(ctx, c, 'light', findings);
 
   if (findings.length) {

@@ -3491,6 +3491,16 @@ local eventHandlers = {
             { damagehealth = true, firedamage = true, shockdamage = true, frostdamage = true, poison = true }
         local cachedRef = data.beneficial and 'heal' or 'harm'
         local spellId = data.beneficial and testHealSpellId or testCastSpellId
+        -- OT3-1538: castspellat: names the shared spell itself (it must exist in the content).
+        if type(data.spell) == 'string' then
+            spellId = nil
+            pcall(function() local r = core.magic.spells.records[data.spell]; spellId = r and r.id end)
+            if not spellId then
+                print('[mp] mpTestCastAt: no spell ' .. tostring(data.spell))
+                mp.set('castAt', 'no-spell:' .. tostring(data.spell))
+                return
+            end
+        end
         if not spellId then
             local okFind = pcall(function()
                 for _, spell in pairs(core.magic.spells.records) do

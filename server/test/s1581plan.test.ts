@@ -35,8 +35,8 @@ test('s1581: both watchers are checked after each order, invisibility before lig
   const src = readFileSync(FILE, 'utf8');
   const body = src.slice(src.indexOf('export default async function run'));
   const oi = body.indexOf('order(ctx, a, SPELLS.invis)'), si = body.indexOf("see(ctx, c, 'invis'");
-  const ol = body.indexOf('order(ctx, a, SPELLS.light)'), sl = body.indexOf("see(ctx, c, 'light'");
-  assert.ok(oi > 0 && si > oi && ol > si && sl > ol, 'order, then both rows, for each spell');
+  const ol = body.indexOf('castspellat:${SPELLS.light}'), pl = body.indexOf('assert.ok(peerMag > 0'), sl = body.indexOf("see(ctx, c, 'light'");
+  assert.ok(oi > 0 && si > oi && ol > si && pl > ol && sl > pl, 'order, then both rows, for each spell; the peer light line before the light rows');
   srcMatch(body, /for \(const c of \[a, b\]\) await see\(ctx, c, 'invis'/);
   srcMatch(src, /ExplodeSpell/);
 });
@@ -55,4 +55,16 @@ test('s1581 (proof 16cdd7c5): the order runs with [sharing] scriptClasses on and
   assert.equal(typeof m.serverEnv, 'function');
   const s = readFileSync(FILE, 'utf8');
   assert.ok(s.indexOf('waitClasses(c)') > 0 && s.indexOf('waitClasses(c)') < s.indexOf('await order(ctx, a'), 'both clients applied the class table before the first order');
+});
+
+test('s1581 (OT3-1538 pass 242): every spell sent through ExplodeSpell is Self-range; light is cast AT the NPC', { skip }, async () => {
+  const m = await import(pathToFileURL(FILE).href) as { SPELL_RANGE?: Record<string, string>; EXPLODE_SPELLS?: string[] };
+  assert.ok(m.SPELL_RANGE && m.EXPLODE_SPELLS, 'the scenario lists each spell\'s range and the ExplodeSpell set');
+  // Retail Morrowind.esm SPEL ranges: a Target spell never lands on its own caster.
+  assert.equal(m.SPELL_RANGE!.invisibility, 'self');
+  assert.equal(m.SPELL_RANGE!.light, 'target');
+  for (const id of m.EXPLODE_SPELLS!) assert.equal(m.SPELL_RANGE![id], 'self', `${id} goes through ExplodeSpell but is not Self-range`);
+  const body = readFileSync(FILE, 'utf8').slice(readFileSync(FILE, 'utf8').indexOf('export default async function run'));
+  assert.doesNotMatch(body, /order\(ctx, a, SPELLS\.light\)/, 'light is never ordered through ExplodeSpell');
+  srcMatch(readFileSync(FILE, 'utf8'), /light\s+retail "light" is a TARGET spell/);
 });
