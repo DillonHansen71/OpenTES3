@@ -6,7 +6,8 @@
 // 21b579166 (OT3-1220b) at the holder's contact point, carried on the bar report (`hit` on
 // ActorStatsDynamic -> MP_Stats). Plan: docs/graphics-overhaul/look-OT3-1220-plan.md (pass 167).
 //
-// Two clients. A strikes a wild creature (a guar when the spot has one) three times with REAL
+// Two clients in one party (an unpartied watcher keeps its own copy of the creature: the fight
+// forks to the attacker's phase, OT3-1220 proof 13). A strikes a wild creature (a guar when the spot has one) three times with REAL
 // swings (_realfight.mjs: the peer's avatar swings, so the peer's onHit has a native hitPos) from
 // its EAST flank, then three times from its WEST flank. B stands 300 u south of it facing north,
 // so east is the right half of B's frame and west the left half.
@@ -30,6 +31,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodePng } from '../image-diff.mjs';
 import { focus, swingUntil, actorTapOf, bodyTarget, bodyInBoth, netBodiesInBoth } from './_realfight.mjs';
+import { partyUp } from './_phase.mjs';
 
 export const managedPeer = true;
 export const RENDERER = process.env.S1580_RENDERER === 'webgpu' ? 'webgpu' : 'webgl2';
@@ -122,6 +124,11 @@ const face = (p) => `face:${p.x.toFixed(1)},${p.y.toFixed(1)},${(p.z + 60).toFix
 export default async function run(ctx) {
   mkdirSync(OUT, { recursive: true });
   const [a, b] = await Promise.all([ctx.launchClient('bot-a', QUERY, BOOT), ctx.launchClient('bot-b', QUERY, BOOT)]);
+  // OT3-1220 proof 13 (and live): unpartied, A's first blow forked the guar into A's own phase
+  // ("blow ... withheld, fight forks", phase.fork members 1) and B kept the untouched original at
+  // 38 hp: per-character fights by design (fork.ts defaultForkSharers: the attacker and its party).
+  // Friends who fight together are a party; B then shares the fork and sees the blows.
+  await partyUp(ctx, a, [[b, 'bot-b']]);
   const [sx, sy, sz] = SPOT.split(',').map(Number);
   await a.cmd(`snapto:${sx},${sy},${sz}`);
   await b.cmd(`snapto:${sx},${sy - WATCH},${sz}`);

@@ -79,3 +79,10 @@ test('s1580 (proof 16cdd7c5): the placed guar at the spot is a mark (no net id),
   const both = m.pickMarks({ 31: 'mudcrab' }, { 31: 'mudcrab' }, { guar, mudcrab: crab }, { guar, mudcrab: crab }, me);
   assert.deepEqual(both.map((x) => x.rec), ['guar', 'mudcrab']);
 });
+
+test('s1580 (OT3-1220, proof 13): A and B are one party before the blows (an unpartied watcher keeps its own creature: the fight forks)', { skip }, () => {
+  const s = readFileSync(FILE, 'utf8');
+  const run = s.slice(s.indexOf('export default async function run'));
+  srcMatch(run, /await partyUp\(ctx, a, \[\[b, 'bot-b'\]\]\);/);
+  assert.ok(run.indexOf('partyUp(') < run.indexOf('swingUntil('), 'the party forms before the first swing');
+});

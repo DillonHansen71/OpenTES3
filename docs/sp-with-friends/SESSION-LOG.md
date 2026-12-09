@@ -1429,3 +1429,22 @@ Scanned every SCPT and INFO result in the three ESMs for player stat, level, spe
 - **187 (OT3-1671), s1595 failed in proof 13:** the second lowering moved 1 unit. `Shishi_door`'s `timer` was still
   filed and came back above 5. Fix 1845f211f: an expression-set local in a pose-only script is never filed (`'*'`).
   Peer rebuild. Next finding 196.
+
+## Pass 151 (2026-12-09): the three other proof-13 failures (also failing on live): all scenario-wrong
+
+No new finding (next is still 196). Each was read from the scenario, the fix it covers and the run's server log
+(`sweep-8093645c/wasm-build/harness-out/*-server.log`).
+- **s1568 (OT3-1635), 'arrille offered B the iron tanto A bought':** a merchant's crates and owned shelves are per
+  character (DECISIONS-V2 OT3-640, OT3-82/165); only the merchant's own pack is a shared shop. B keeping its tanto is
+  right. Scenario now asserts it (6feb36595). `s1568plan.test.ts` +1.
+- **s1569 (OT3-1637), 'no standing verm after the 2+2 split':** no player blow landed on a fabricant; the plaza guards
+  killed them, every `phase.phase_copy_death` named both characters and every `ondeath_grant` credited both (a death no
+  human fought is every witness's). Dead facts and tallies agree: not finding 163. Scenario fights what still stands
+  and judges TR_MHAttack 30 per friend (087bedd6a). `s1569plan.test.ts` +1.
+- **s1580 (OT3-1220), 'east blows: blood on B 0/3':** A's first blow forked the guar into A's own phase
+  (`guar: blow ... withheld, fight forks`, `phase.fork` members 1); unpartied B kept the original at 38 hp, so no bar
+  drop and no blood on B: per-character fights by design (`defaultForkSharers`: attacker + party). A and B now party
+  before the blows. Left open: C (the late joiner) is not in the party, so its "first MP_Stats is a resync" negative
+  now watches the untouched original; inviting C (a 3-member `partyUp`) is the follow-up if the run shows it matters.
+  `s1580plan.test.ts` +1.
+All three: scenario only, no engine rebake, no peer rebuild; the next harness run of s1568/s1569/s1580 is the proof.
