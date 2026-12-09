@@ -2596,3 +2596,8 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   reflection RTT + single tap at exterior detail 0, rebuild on interior switch; permutations.mjs sky-only water
   programs). apply --check clean on `9e16769cc`, syn.sh rc 0 (with and without __EMSCRIPTEN__), reverted. DECISIONS-PENDING
   row 22, proof s989 coast A/B at 1 lane.
+- Pass 253 (2026-12-09): sky and weather, fresh read of `sky.cpp` (rain, cloud crossfade, OT3-1260 eye fade), `sky.frag`,
+  `weather.cpp` thunder, `world.lua` weather sync and the page: no sky/weather setting is tiered; precipitation occlusion
+  still off; lightning rolls the local prng, so friends in one storm see different strikes. New note
+  `sky-weather-tiers-and-shared-sky.md`: SW1 shared-seed lightning (P2, CPU nil, rebake + peer rebuild), SW2 low-tier
+  rain density (P2, measure first), SW3 dithered cloud crossfade (P3 look call), SW4 sun HDR (behind OT3-1110).
