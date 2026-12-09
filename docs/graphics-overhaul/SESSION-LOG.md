@@ -2586,3 +2586,8 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   `d120f037c`), no diff left; edgeaa.test.ts 21/0/1 skip on head `5670a9cc4`; open item is one s1068 run (OT3-1300 views unrun since
   bada13b8). DECISIONS-PENDING.md: per-row status table (ready + applies on head for rows 1-9 and looks; 1359 stacked on 1273, 1233/1651
   stacked on the full order; FL1 needs builder rebuild; K34/K1/#21 measure-first; #18 landed). Full 17-diff stack rc 0 on a scratch copy.
+- Pass 251 (2026-12-09): water, fresh read of `water.cpp`, `water.frag`, the [Water] block of `play/index.html` and
+  `permutations.mjs`: reflection detail is 0 on every tier, so the exterior reflection RTT holds only the sky, but it is
+  drawn at `rtt size` (shared with refraction: 512/1024/1024) and blurred with 5 taps per water pixel. New note
+  `water-sky-only-reflection-rtt.md`: WS1 one tap at detail 0, WS2 a separate 256 sky reflection target, WS3 half
+  refraction (look call, behind OT3-1529), WS5 half-res geometry reflection later. Top: WS1+WS2, P2, no look change.
