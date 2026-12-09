@@ -14,9 +14,10 @@
 //   1. Both engines read TR_MHAttack 10 and draw both attacker records standing.
 //   2. A kills 2 hulkin + 2 verm, then B kills 2 hulkin + 2 verm (each kill read from the
 //      killer's own tally, killCountOf).
-//   3. After the split each friend still draws a STANDING hulkin and verm: the friend's kills left
-//      their own copies (the bystander keeps the copy, finding 163).
-//   4. Each kills on to a tally of 4 + 4 and reaches TR_MHAttack 30 within 60 s.
+//   3. After the split, a copy still standing on a friend's engine is theirs to fight (the bystander
+//      keeps the copy, finding 163). None standing is fine: the plaza guards kill fabricants too,
+//      and a death no human fought is every witness's dead fact and tally (OT3-1637 proof 13).
+//   4. Each kills what still stands to a tally of 4 + 4 and reaches TR_MHAttack 30 within 60 s.
 //   5. No Lua error on either client.
 // THE SEAMS (logged): FabAttack by the gvar: hook (TR_MazedBand 100 and the next day are not
 // played); the kills are hitn: blows.
@@ -97,22 +98,28 @@ export default async function run(ctx) {
     ctx.log(`${c.name}: 2 hulkin + 2 verm killed`);
   }
 
-  // --- 3. each friend still has their own attackers to fight.
+  // --- 3. what each friend still has to fight. OT3-1637 proof 13 (and live): Helseth's guards and
+  // the High Ordinators in the plaza fight the fabricants too (vanilla) and killed most of them;
+  // a death no human fought belongs to every witness (killeffects.deathOwners), so it is a `dead`
+  // fact AND a tally on both, and no copy is left standing. That is not finding 163 (dead for
+  // both, counted for one): the quest stage below is the check. A copy still standing is fought.
   await ctx.sleep(5_000);
-  let gone = 0;
+  const standing = new Map();
   for (const c of [a, b]) {
     for (const rec of [HULKIN, VERM]) {
-      if (!(await c.eval(standingExpr(rec)))) gone++, f.add(`${c.name} draws no standing ${rec} after the 2+2 split: the friend's kills took ${c.name}'s copies (finding 163)`);
+      const up = !!(await c.eval(standingExpr(rec)));
+      standing.set(`${c.name}|${rec}`, up);
+      if (!up) ctx.log(`${c.name}: no standing ${rec} after the split (the guards' kills count for every witness); stage 30 decides`);
     }
   }
-  if (gone) return finish();
 
-  // --- 4. each on to 4 + 4, then TR_MHAttack 30.
+  // --- 4. each on to 4 + 4 where a copy stands, then TR_MHAttack 30 (finding 163: never reached).
   for (const c of [a, b]) {
     for (const rec of [HULKIN, VERM]) {
+      if (!standing.get(`${c.name}|${rec}`)) continue;
       try { await killTo(ctx, c, rec, 4); } catch (e) { f.add(String(e.message)); }
     }
-    if (!(await stageWithin(c, QUEST, 30, 60_000))) f.add(`${c.name} never reached ${QUEST} 30 after killing 4 + 4`);
+    if (!(await stageWithin(c, QUEST, 30, 60_000))) f.add(`${c.name} never reached ${QUEST} 30 after the 8 fabricants fell (finding 163: a death counted for one friend only)`);
   }
   return finish();
 

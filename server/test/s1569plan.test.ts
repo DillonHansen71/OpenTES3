@@ -31,3 +31,12 @@ test('s1569: killTo waits for each blow to settle (no fixed-cadence blows agains
   srcMatch(body, /t2\.n > n0/);
   assert.ok(!/hitn:\$\{rec\}:80`\);\s*await ctx\.sleep\(1_500\)/.test(body), 'the old blow-every-1.5 s loop is gone');
 });
+
+test('s1569 (OT3-1637, proof 13): no standing copy after the split is not a finding (guard kills are every witness\'s); stage 30 is the check', { skip }, () => {
+  const s = readFileSync(FILE, 'utf8');
+  const run = s.slice(s.indexOf('export default async function run'));
+  assert.ok(!/draws no standing \$\{rec\} after the 2\+2 split/.test(run), 'a fabricant the guards killed must not be a finding');
+  assert.ok(!/if \(gone\) return finish\(\)/.test(run), 'step 4 (TR_MHAttack 30) must always run');
+  srcMatch(run, /if \(!standing\.get\(`\$\{c\.name\}\|\$\{rec\}`\)\) continue;/);
+  srcMatch(run, /stageWithin\(c, QUEST, 30, 60_000\)/);
+});
