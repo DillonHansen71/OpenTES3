@@ -46,6 +46,10 @@ and the ripple map (OT3-1174).
   and region are already shared. Combine with R6 (flash lights sky and fog, not the sun). Cost: nil. Risk: the
   peer also rolls lightning; it must use the same function (or ignore it: the peer draws nothing). Touches
   `weather.cpp` only, plus an rng-source hook; engine rebake (client) and peer rebuild.
+  **Pass 254: filed OT3-1693, draft `~/opentes3-work/gfx-diffs-combined/sw1-lightning.diff`** (8023e3058637): clock =
+  `getSkyTimeStamp` (world.lua keeps it on the server's clock; OT3-1096 keeps a rester's sky on the world's) / game
+  timescale, 0.25 s buckets; splitmix64(bucket, region, weather) gives roll and distance; one roll per new bucket at
+  thunderChance(0.25 s), so the rate is vanilla; a clock jump rolls only the last bucket. Proof s1605 (to write).
 - **SW2 (P2, CPU): rain density by tier.** Rain is a CPU osgParticle system with a per-frame vertex upload of up
   to ~650 live quads (Thunderstorm, lifetime 1 s) and it is a transparent bin draw over the whole screen. Low tier
   could take 0.6x `Max_Raindrops` with 1.3x drop size (same look of "heavy rain", fewer quads, less overdraw);

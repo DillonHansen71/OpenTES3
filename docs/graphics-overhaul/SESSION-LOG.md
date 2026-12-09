@@ -2601,3 +2601,7 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   still off; lightning rolls the local prng, so friends in one storm see different strikes. New note
   `sky-weather-tiers-and-shared-sky.md`: SW1 shared-seed lightning (P2, CPU nil, rebake + peer rebuild), SW2 low-tier
   rain density (P2, measure first), SW3 dithered cloud crossfade (P3 look call), SW4 sun HDR (behind OT3-1110).
+- Pass 254 (2026-12-09): SW1 filed as OT3-1693 (relates to OT3-1065, OT3-1063); draft `sw1-lightning.diff` (8023e3058637,
+  weather.cpp/.hpp): thunder rolls once per 0.25 s bucket of the shared sky clock from splitmix64(bucket, region, weather),
+  vanilla rate and flash curve kept, distance from the same hash. `git apply --check` on 99e47632f ok, syn.sh rc 0,
+  reverted. DECISIONS-PENDING row 23 (proof: new two-client s1605).
