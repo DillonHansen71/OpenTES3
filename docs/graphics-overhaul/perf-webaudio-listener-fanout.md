@@ -297,3 +297,7 @@ diff --git a/wasm-build/link-openmw.sh b/wasm-build/link-openmw.sh
  grep -q '"/icu/icudt68l\.dat"' openmw.js || { echo "FATAL: openmw.data has no /icu/icudt68l.dat: the engine dies in SettingsWindow with 'null function'" >&2; exit 1; }
  if grep -q '"/icudt68l\.dat"' openmw.js; then
 ```
+
+**Update 2026-12-09 (pass 244):** `74c6331a1` (OT3-1166) throttles `alListenerfv` engine-side (sent only when the
+listener moved past an epsilon), so a still listener now costs nothing. AU1 still saves the walk on moving frames;
+re-size it from a walking s989 profile before the relink. See `perf-osg-patch-bundle-fl1-sg2-ua1b.md` pass 244.

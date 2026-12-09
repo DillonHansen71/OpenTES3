@@ -99,3 +99,25 @@ Area: performance (OSG). Tickets: OT3-1505 (FL1), OT3-1513 (SG2, after SG1), OT3
   clean. Cost-saving everywhere, so on for every tier (`perf-budget.md` low = +0 is met).
 - Risks: browser — none new (no GL calls added); MP — none (client only); build — a patch that does not apply
   stops `build-osg.sh`, which is the safe failure. Assets/licences: none (OSGPL changes, kept in our patch).
+
+## Refresh 2026-12-09 (pass 244): rank 1 against OpenTES3 `fce9b5250`
+
+- **Still none of the bundle is applied.** No commit on OpenTES3 names OT3-1507, 1510, 1513, 1514, 1506, 1503,
+  1502 or 1505 outside this ticket's notes; OT3-1162 appears only in `docs/WEBGPU.md` round notes. The rank stands.
+- **AU1 (OT3-1502) shrank.** `74c6331a1` (OT3-1166, 2026-12-04 21:52, after this note) makes
+  `OpenALOutput::updateListener` send `alListenerfv` only when the listener moved past an epsilon, so a still
+  listener no longer runs the glue's `AL.updateSourceSpace` walk. The walk still runs on every frame the listener
+  moves or turns, which is most of play, so AU1's 0.4-0.9 ms is now a moving-frame figure and its idle-frame share
+  is gone. Keep AU1 (glue side, playing sources only) but drop it below UA1/SG1/BR1 in the apply order; re-size it
+  from the next s989 profile, walking, before spending a relink on it.
+- **UA1 (OT3-1510) grew in value.** `a3f3ece2f` (OT3-1181/1290/1299, material classes) sets new state-set
+  uniforms from `materials.yaml`; each extra uniform per StateSet is more work for the WebGL2 per-apply uniform walk
+  UA1 removes. The 2.5-3.0 ms estimate predates it, so treat it as a floor; measure on the next WebGL2 s990 pair.
+- **Diffs still apply in principle.** Since 2026-12-04 the engine changes near the bundle are in
+  `renderingmanager.cpp`, `shadervisitor.cpp`, `shadermanager.cpp` and `scenemanager.cpp` (shader/material work);
+  none touches the OSG patches (FL1/SG2/UA1-b live in our OSG patch set) or the light-StateSet code SG1 edits, but
+  SG1 and BR1's exact diffs (passes 100/101) must be re-applied with `git apply --check` before a bake.
+- **No new frame-time evidence.** The newest logs (`proof13b.out` 12-05, `proof-8093645c*` 12-04,
+  `buildprod-8093645c.log` 12-09) carry pass/fail lines only, no fps or frame-ms; the figures above are unchanged
+  estimates. Cost/benefit verdict: still the cheapest large win (no look change, every tier saves), one engine
+  rebake (+OSG rebuild for UA1-b/SG2/FL1). Waiting on the maintainer in `APPROVE-PATCHES.md`.

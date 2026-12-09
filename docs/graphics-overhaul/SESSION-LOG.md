@@ -2554,3 +2554,10 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   is Target range (area 30), the ordered ExplodeSpell -> AiCast fires a bolt away from Fargoth, so he never has
   Light on the peer; invis/expired legs pass on both watchers (replication works). Plan: activeSpells:add on the
   peer, peer-side light line before the watcher verdict, static pin on spell ranges.
+- **243, s1581 light leg fix** (`4af062fe8`, on OpenTES3 as `fce9b5250`, OT3-1538, unrun): A casts `light` AT
+  Fargoth (`castspellat:<spell>:<record>`, peer applies via MP_CombatSpellHit activeSpells:add); actors.lua
+  @testhook prints the holder's `[npcfx] peer <id> light=N` first (peer 0 = measurement); spell-range table,
+  `order()` refuses non-Self; `s1581plan.test.ts` +1. Needs an engine rebake + peer rebuild (test hooks only).
+- **244, rank 1 refresh** (per-frame CPU bundle): still unapplied; AU1 shrank since `74c6331a1` (OT3-1166 listener
+  throttle), UA1 grew with `a3f3ece2f` material uniforms; no new frame-time evidence in ~/opentes3-work/logs.
+  `perf-osg-patch-bundle-fl1-sg2-ua1b.md`, `perf-webaudio-listener-fanout.md`, INDEX rank 1.
