@@ -2579,3 +2579,6 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   `fl1-osgflushskip.test.ts` (srcMatch; red on the current patch, green with FL1 appended). Design fixed: the time-out re-arms
   the flag (later sets' pending orphans are uncounted). Rebuild path: apply the hunk alone to deps/src/osg (fetch-deps.sh skips
   an already-patched tree), build-deps.sh osg, builder64 rebuild, engine rebake; no peer rebuild. Not applied, not baked.
+- Pass 249 (2026-12-09): rank 2 refresh (integrated-GPU cap + FXC guard, OT3-1499/1500): `rank2-all.diff` (`6627337eabc9`)
+  applies clean alone and on top of rank1-all.diff; scratch copy: wgsl-bake.mjs parses, gpu-class.test.ts 4 pass 0 fail;
+  reverted. AMD 780M gap (pass 174) already fixed in the diff. No C++, no rebake for IG1/IG4. Still awaiting the maintainer.

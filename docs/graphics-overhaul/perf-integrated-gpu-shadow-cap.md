@@ -153,3 +153,16 @@ server `observeClientGpuClass` -> `opentes3_client_frame_ms_by_gpu{gpu,tier}`. S
 A750 `gen-12hp` (harness logs), so `gen-12hp`/`xe-hpg`/`xe-2hpg` are dGPU; `xe-lpg` (Meteor Lake) is integrated.
 Test `server/test/gpu-class.test.ts` (19 adapter fixtures, cap/override cases, boot ordering, server metric) fails
 on HEAD. Checks: see the README section.
+
+## Pass 249 refresh (2026-12-09, head `bb4c4fb2c`)
+
+- `rank2-all.diff` (sha `6627337eabc9`, IG1+IG4 OT3-1499, FX1 OT3-1500) still applies clean on HEAD alone and on
+  top of `rank1-all.diff`; no r2 needed. Nothing since 2026-12-04 touched its files' hunks (play/index.html, metrics.ts,
+  http.ts, wgsl-bake.mjs).
+- Scratch apply on a `git archive` copy: `node --check wgsl-bake.mjs` ok, `gpu-class.test.ts` 4 pass 0 fail; reverted
+  (copy deleted). No C++ in the diff, so syn.sh does not apply.
+- The pass-174 AMD gap (780M classed dgpu) is already fixed in the diff (pass 175: APU name regex + PCI ids, fixture
+  pins 780M as igpu).
+- Cost/benefit unchanged: page + server only, no engine rebake needed for IG1/IG4 (FX1 acts at WGSL bake time), off
+  with `?igpucap=0` / `OMW_WGSL_FXC_CHECK=warn`; still the only guard against OT3-1499's first-session TDR. No new
+  live evidence read (no ssh this pass). Still waiting on the maintainer (APPROVE-PATCHES); not applied.

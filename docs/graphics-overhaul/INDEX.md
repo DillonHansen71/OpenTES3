@@ -42,6 +42,8 @@ moved into `APPROVE-PATCHES.md` / `DECISIONS-PENDING.md`, which are current. Eac
 syntax ok on all 9 touched C++ files with and without test hooks; standalone pass-10x diffs are superseded (table in
 `perf-osg-patch-bundle-fl1-sg2-ua1b.md`). Ready for the next engine bake; not baked. FL1 (OT3-1505, ICO flush, OSG patch) is **not** in the diff; its own draft OSG hunk is `~/opentes3-work/gfx-diffs-combined/fl1-osg.diff` (pass 248, sha `8eabff04dcaa`, + static test draft), for the builder bundle (rebuild steps in the bundle note). Hotfix-14 proof plan (s989 + s1280, same-bake OFF/ON, 1 lane, rollback per part): [`hotfix14-rank1-proof-plan.md`](hotfix14-rank1-proof-plan.md), ids in `~/opentes3-work/hotfix14-graphics-proof.txt`.
 
+**Rank 2 refresh (pass 249):** `rank2-all.diff` (`6627337eabc9`, OT3-1499 IG1/IG4 + OT3-1500 FX1) applies clean on HEAD alone and on rank 1; gpu-class.test.ts 4/0 on a scratch apply; AMD APU gap already closed in it. Page/server only, still awaiting the maintainer; not applied. Details: [`perf-integrated-gpu-shadow-cap.md`](perf-integrated-gpu-shadow-cap.md).
+
 ---
 
 # Full history (chronological)
