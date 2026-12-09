@@ -497,6 +497,31 @@ test('finding 066: a follower helping kill an actor only the anchor\'s world has
   assert.equal(notOwn.length, 0, 'a shared actor: both keep it');
 });
 
+// OT3-1063 finding 197: a fight copy (the anchor's `forked` fact) is the same actor the follower's own
+// world holds alive. A writ holder who partied up mid-fight and helped kill it must run its OnDeath
+// (BILL_MT_WritGalasa: Journal MT_WritGalasa 80/90), or finding 196's dead fact strands the writ.
+test('finding 197: a follower helping kill the anchor\'s fork copy of an actor both worlds hold is granted its OnDeath', async (t) => {
+  const { onLog } = await import('../src/log');
+  const notOwn: Record<string, unknown>[] = [];
+  t.after(onLog((e) => { if (e.event === 'quest.ondeath_not_own_world') notOwn.push(e as never); }));
+  const { server, join } = await world(t);
+  const A = await join('Avis');
+  const B = await join('Brannoc');
+  assert.equal(server.phaseFacts.set(A.charId, CELL, X, { t: 'forked', id: 'f1' }), true, "A's first blow forked the actor");
+  await settle();
+  assert.equal(server.social.partyInvite(A.me, B.me.accountKey), 'ok');
+  assert.equal(server.social.partyAccept(B.me, A.me.accountKey), 'ok');
+  await B.c.waitEvent('PhaseShift');
+  assert.equal(server.world.ownWorldAgrees(B.me, CELL, X), true, "B's own world holds the original: the copy is the same actor");
+  const kill = { recordId: 'galasa uvayn', cellKey: CELL, killerId: A.me.id, refKey: X, hitters: [A.me.id, B.me.id] };
+  server.world.onDeathCredit?.(CELL, { __refnum: { index: 10, contentFile: 0 } } as never, [A.me.id, B.me.id], kill);
+  assert.equal(notOwn.length, 0, JSON.stringify(notOwn));
+  // Finding 066 stands: an actor only the anchor's world enabled is still not the follower's.
+  assert.equal(server.phaseFacts.set(A.charId, CELL, 'c:11:0', { t: 'enabled' }), true);
+  await settle();
+  assert.equal(server.world.ownWorldAgrees(B.me, CELL, 'c:11:0'), false);
+});
+
 // OT3-1063 finding 067: the Note to Amaya stands only in the anchor's world (A's dialogue enabled
 // it); a party member who reads it beside them runs AmayaJournal on their own engine, which writes
 // `Journal A2_4_MiloGone 10` with no other check. That stage is not the follower's.

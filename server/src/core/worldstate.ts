@@ -2120,7 +2120,13 @@ export class WorldState {
     const seen = this.viewerOf(p, cellKey);
     if (p.system === true || seen === undefined || seen === p.charId) return true;
     const theirs = this.viewerFacts?.(seen, cellKey)?.[refKey], mine = this.viewerFacts?.(p.charId, cellKey)?.[refKey];
-    return (theirs?.t ?? null) === (mine?.t ?? null);
+    // OT3-1063 FINDING 197 (OT3-1691): a `forked` fact is the same actor, alive, in a fight copy (fork.ts): a
+    // friend who partied up mid-fight and followed the anchor into the fork has that actor in their
+    // own world too (the untouched original). Read as "not theirs", a Morag Tong writ holder who
+    // helped kill the copy was refused its OnDeath (BILL_MT_Writ*: Journal 80/90) while finding 196
+    // wrote the death into their world: the target dead for them, the writ stranded at 10.
+    const kind = (f: { t: string } | undefined): string | null => (f === undefined || f.t === 'forked' ? null : f.t);
+    return kind(theirs) === kind(mine);
   }
 
   /** OT3-400: is the phase key `p` sees `cellKey` with capped right now (server.ts: PhaseBudget.isCapped)? */

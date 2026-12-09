@@ -1460,3 +1460,14 @@ All three: scenario only, no engine rebake, no peer rebuild; the next harness ru
   order (the forked player follows the other's anchor) drops the fight (documented disengage);
   noted in 196 as design. Next finding 197.
 
+
+## Pass 153 (2026-12-09): s1604 for 196, and quest kills through a fork
+
+- **s1604 (OT3-1690), written, unrun:** A forks a Seyda Neen townsperson, B parties up mid-fight and
+  helps, the party splits: the townsperson stays dead for B, tally 1. `s1604plan.test.ts` (ESM lookups).
+- **Found 197 (OT3-1691, fixed):** a mid-fight joiner was refused the copy's OnDeath (finding 066 read
+  the anchor's `forked` fact as "not B's world"), so an OnDeath-journal kill (Morag Tong writs) left
+  the target dead for B (196) with the writ stranded. `ownWorldAgrees` reads `forked` as no fact.
+  Server only. Quest loot already reaches the joiner through 196's onDead. The reverse order (the
+  forked player follows the other) drops the fight; the target stands for both, no strand.
+  Next finding 198.
