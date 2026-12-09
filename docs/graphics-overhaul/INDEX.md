@@ -38,9 +38,9 @@ The old ranked top 10 (pass 61) stays below as history. Superseded parts: rank 6
 applied (hotfix 13, off by default); rank 3's AA pass is live since release 5; rank 1, 4, 7, 8 and 10 patches
 moved into `APPROVE-PATCHES.md` / `DECISIONS-PENDING.md`, which are current. Each rank's notes are in its area above.
 
-**Rank 1 apply status (pass 245, head `c370389b5`):** `rank1-all.diff` (SG1+BR1+UA1+FL1+AU1, `fb4978c9dfe0`) applies clean,
+**Rank 1 apply status (pass 245, head `c370389b5`):** `rank1-all.diff` (SG1+BR1+UA1+GG1/GG2+AU1+WT1 = OT3-1513, 1514, 1510, 1506, 1502, 1503; `fb4978c9dfe0`) applies clean,
 syntax ok on all 9 touched C++ files with and without test hooks; standalone pass-10x diffs are superseded (table in
-`perf-osg-patch-bundle-fl1-sg2-ua1b.md`). Ready for the next engine bake; not baked. Hotfix-14 proof plan (s989 + s1280, same-bake OFF/ON, 1 lane, rollback per part): [`hotfix14-rank1-proof-plan.md`](hotfix14-rank1-proof-plan.md), ids in `~/opentes3-work/hotfix14-graphics-proof.txt`.
+`perf-osg-patch-bundle-fl1-sg2-ua1b.md`). Ready for the next engine bake; not baked. FL1 (OT3-1505, ICO flush, OSG patch) is **not** in the diff and has no diff written yet (pass 247); it stays for the builder bundle. Hotfix-14 proof plan (s989 + s1280, same-bake OFF/ON, 1 lane, rollback per part): [`hotfix14-rank1-proof-plan.md`](hotfix14-rank1-proof-plan.md), ids in `~/opentes3-work/hotfix14-graphics-proof.txt`.
 
 ---
 

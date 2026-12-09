@@ -15,9 +15,11 @@ Every part has a runtime query (one boot) and a build-time or settings rollback.
 | SG1 stable light-list StateSets | OT3-1513 | state graph rebuilt/freed every frame (~1 ms in towns) | `?lightsets=0` | `[Shaders] web stable light sets = false` (settings-default.cfg) |
 | UA1 WebGL2 fast uniform leaf | OT3-1510 | OSG's per-draw uniform apply walk | `?glleaf=0` or `window.__omwGlLeaf = false` (page logs `[gl] fast uniform leaf: off`) | revert the index.html hunk (`omwGlLeafStart`) |
 | BR1 WebGPU same-state bind fast path | OT3-1514 | bindResources asking every uniform/texture per draw | `?wgfastbind=0` or `globalThis.__omwWgpuFastBind = false` | revert `wgpu_scene.cpp`/`osg_wgpu_bridge.cpp` hunks |
-| GL glue (VAO/IBO tracking, heap view hoist; "FL1" in the bundle name) | OT3-1506 | getParameter after every VAO bind | `?glglue=0` (`?glglue=check` = parity mode, logs `[gl] glue ibo mismatch`) | `OMW_GL_GLUE=0` in `link-openmw.sh` |
+| GG1/GG2 GL glue (VAO/IBO tracking, heap view hoist; mislabelled "FL1" before pass 247) | OT3-1506 | getParameter after every VAO bind | `?glglue=0` (`?glglue=check` = parity mode, logs `[gl] glue ibo mismatch`) | `OMW_GL_GLUE=0` in `link-openmw.sh` |
 | AU1 Web Audio listener walks playing sources only | OT3-1502 | 3x256 PannerNode updates a frame (0.4-0.9 ms) | `?alglue=0` | `OMW_AL_GLUE=0` in `link-openmw.sh` |
 | WT1 WebGPU draw timers off in production | OT3-1503 | timer calls per draw | `__omwWgpuPerfTimers` = 1 forces them on | revert the `wg_perf.hpp` hunk |
+
+Not in the diff: FL1 (OT3-1505, ICO `flushDeletedGLObjects` early return). It is an OSG patch needing a builder rebuild, and no diff for it exists yet, so hotfix 14 does not carry or measure it.
 
 All-off query (the "before" on the same bake): `&lightsets=0&glleaf=0&wgfastbind=0&glglue=0&alglue=0`.
 

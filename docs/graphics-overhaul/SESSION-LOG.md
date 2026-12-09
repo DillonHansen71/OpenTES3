@@ -2565,3 +2565,11 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   clean; scratch apply + syn-hooks.sh 18/18 ok (incl. renderingmanager.cpp), glue .js and link-openmw.sh parse; reverted.
   Standalone pass104 sg1/br1 and pass108 ua1 no longer apply but are superseded; no r2 needed. Still unbaked.
 - **246, hotfix-14 rank 1 proof plan** (`hotfix14-rank1-proof-plan.md`): off switch per part from rank1-all.diff (`?lightsets=0`, `?glleaf=0`, `?wgfastbind=0`, `?glglue=0`, `?alglue=0`; settings/link-time rollbacks), s989 + s1280 same-bake OFF/ON at `HARNESS_LANES=1`, numbers (frame ms p50/p95, main-thread CPU, draws, light stats, memory), bar (no pixel diff, draws equal, frame ms not >5% worse). Ids in `~/opentes3-work/hotfix14-graphics-proof.txt`.
+- **247, rank 1 label audit** (`rank1-all.diff` `fb4978c9dfe0`, 2452 lines, read hunk by hunk). Map: renderingmanager.cpp,
+  lightmanager.cpp/.hpp, shaders.hpp, settings-default.cfg, index.html `?lightsets` -> OT3-1513 (SG1); index.html glleaf hunks,
+  glleaf-page.test.ts, webgpu-perf/wgsl test edits, fast_uniforms.cpp/.hpp, osg_gl_fastleaf.cpp, link-openmw.sh fast_uniforms hunk
+  -> OT3-1510 (UA1); omw_al_glue.js + link-openmw.sh AU1 hunks -> OT3-1502 (AU1); omw_gl_glue.js + link-openmw.sh GG hunks ->
+  OT3-1506 (GG1/GG2); osg_wgpu_bridge.cpp, wg_leaf_test.cpp, wg_glquiet.cpp/.hpp, wgpu_scene.cpp/.hpp leaf hunks -> OT3-1514 (BR1);
+  wg_perf.hpp, wg_perf_test.cpp, wgpu_scene.cpp timer hunks -> OT3-1503 (WT1). The "FL1" label in passes 182-246 was wrong: those
+  hunks are OT3-1506. OT3-1505 (FL1, ICO flush) is OUT and has no diff anywhere in ~/opentes3-work or the OSG patch. Bundle note,
+  INDEX rank-1 line and proof plan corrected; commit list OT3-1502/1503/1506/1510/1513/1514 was already right.
