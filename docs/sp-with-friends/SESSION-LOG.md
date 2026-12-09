@@ -1416,3 +1416,16 @@ Scanned every SCPT and INFO result in the three ESMs for player stat, level, spe
   (`moveStolen(ab.to, …)`), but the net counts stay correct because the registry works per id. No defect.
 - **Found 195 (OT3-1689, open):** a drop followed by a friend's pick-up moves no stolen marks. The fix needs client
   Lua, the server and a rebake. The ticket has the plan. Next finding 196.
+
+## Pass 150 (2026-12-09): finding 195 fixed, and the two proof-13 failures (186, 187)
+
+- **Finding 195 fixed (OT3-1689, d6b8e91ef):** a dropped stack carries the dropper's stolen marks
+  (`PlacedObject.stolen`); another character's accepted take moves them (count-bounded `moveStolen`), and both engines
+  are told through `TradeApply.stolen`. The dropper re-taking their own drop is a no-op. Server only, no rebake.
+  `stolendrop.test.ts`; scenario s1603 written, unrun.
+- **186 (OT3-1669), s1579 failed in proof 13:** after the relog the client logged no `stageanim` line at all. A relog
+  boots into Akulakhan's Chamber before `MP_JournalSync`, so `onObjectActive` read stage 0 and never looked again.
+  Fix 292c49eac: the listed objects are rechecked right after the journal sync. Engine rebake.
+- **187 (OT3-1671), s1595 failed in proof 13:** the second lowering moved 1 unit. `Shishi_door`'s `timer` was still
+  filed and came back above 5. Fix 1845f211f: an expression-set local in a pose-only script is never filed (`'*'`).
+  Peer rebuild. Next finding 196.
