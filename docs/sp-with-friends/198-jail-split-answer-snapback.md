@@ -16,5 +16,5 @@
   swapped. Hours still in flight keep the sky hold (`pendingSky`). A single rest is unchanged.
 - **Proof:** Lua runner "finding 198" (fails before: day=15), 4404 passed, 0 failed. Client Lua:
   needs an engine rebake.
-- **Left as is:** a WorldTime heartbeat landing between a rest and its answer still drops the
+- **Left as is (fixed since as finding 199, OT3-1695):** a WorldTime heartbeat landing between a rest and its answer still drops the
   in-flight hours until the answer (a short slew back of under 24 h, about 0.2% of rests).

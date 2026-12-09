@@ -2089,6 +2089,48 @@ do
   package.loaded['scripts.mp.world'] = nil
 end
 
+-- ================================ world.lua: a heartbeat between a rest and its answer (finding 199)
+-- The WorldTime heartbeat set the target to the server clock + the offset and dropped the rest's
+-- in-flight hours (pendingJump = 0). Until the TimeOffset answer the target sat the rest's hours
+-- behind the clock and the slew walked the character's calendar back toward it.
+print('world.lua -- a heartbeat before the rest answer keeps the rested hours (finding 199)')
+do
+  package.loaded['scripts.mp.world'] = nil
+  local g = { gamehour = 12, day = 16, month = 7, year = 427, dayspassed = 1 }
+  stubs.install({ globals = g })
+  local okLoad, worldmp = pcall(require, 'scripts.mp.world')
+  check('world.lua loads under the stubs (heartbeat hold)', okLoad, tostring(worldmp))
+  if okLoad then
+    worldmp.init({ playerFn = function() return nil end, ownIdFn = function() return 1 end })
+    local now = 100
+    local function tick(n) for _ = 1, (n or 1) do now = now + 0.3; worldmp.tick(now) end end
+    worldmp.handlers.MP_WorldTime({ gameHour = 12, day = 16, month = 8, year = 427, timeScale = 0 })
+    tick(2)
+    g.gamehour = 20 -- an 8 h rest
+    tick()
+    worldmp.handlers.MP_WorldTime({ gameHour = 12, day = 16, month = 8, year = 427, timeScale = 0 })
+    tick(5)
+    check('finding 199: the heartbeat does not slew the rest back', math.abs(g.gamehour - 20) < 0.05, tostring(g.gamehour))
+    worldmp.handlers.MP_TimeOffset({ hours = 8, sky = 0, clock = 8, split = true })
+    tick(5)
+    check('finding 199: the answer lands on the rested hour', math.abs(g.gamehour - 20) < 0.05, tostring(g.gamehour))
+    -- A shared rest (restsPersonal off): the WorldTime IS the echo; the hours are not added twice.
+    g.gamehour = 23
+    tick()
+    worldmp.handlers.MP_WorldTime({ gameHour = 15, day = 16, month = 8, year = 427, timeScale = 0 })
+    tick(5)
+    check('finding 199: a shared rest echo is not counted twice', math.abs(g.gamehour - 23) < 0.05 and g.day == 16, tostring(g.day) .. ' ' .. tostring(g.gamehour))
+    -- An answer that never comes: after the hold window the server clock wins (as before).
+    g.gamehour = 2; g.day = 17
+    tick()
+    for _ = 1, 120 do tick() end
+    worldmp.handlers.MP_WorldTime({ gameHour = 15, day = 16, month = 8, year = 427, timeScale = 0 })
+    for _ = 1, 60 do tick() end
+    check('finding 199: an unanswered rest is dropped after the hold window', g.day == 16 and math.abs(g.gamehour - 23) < 0.1, tostring(g.day) .. ' ' .. tostring(g.gamehour))
+  end
+  package.loaded['scripts.mp.world'] = nil
+end
+
 -- ================================ world.lua: a just-made item is credited when its record is acked
 -- s108: equiptest made a record, the drop went out 1.1 s later, and the server refused it as
 -- unowned (held 0): the per-event credit skipped a record with no net id yet and the 2 s

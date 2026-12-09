@@ -1495,3 +1495,10 @@ All three: scenario only, no engine rebake, no peer rebuild; the next harness ru
   Disease scripts are world-class AddSpell carriers (catch, not progression). The rest interruption spawn
   is gated (localSpawnsEnabled). Rest fastForwardAi (AiTravel jump) does not reach the peer's NPCs: an
   accepted divergence, not logged. Next finding 199.
+
+## Pass 156 (2026-12-09): the rest round trip
+
+- **s1606 (OT3-1694):** finding 198's proof, a 40-day jail term sampled every 200 ms. Unrun.
+- **Finding 199 (OT3-1695, fixed, client Lua):** pass 155's leftover: the heartbeat between a rest and its
+  answer dropped the in-flight hours; now held (released by the answer, a refusal, a shared-rest echo, or
+  30 s). Lua runner test. Next finding 200.

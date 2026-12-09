@@ -69,6 +69,12 @@ local adoptedClock = false
 local targetAbs = nil -- ...as absolute game hours
 local lastLocalAbs = nil -- our own clock at the previous tick (jump detector baseline)
 local lastTickAt = nil
+-- Finding 199: when the oldest in-flight rest hours were adopted (tick time), and how long a
+-- heartbeat keeps them held waiting for their TimeOffset answer; a server advance over
+-- ECHO_HOURS past its projected clock is a shared rest's echo (the server took the hours).
+local pendingSince = nil
+local PENDING_HOLD_SECONDS = 30
+local ECHO_HOURS = 0.5
 local timeScale = nil
 local timeRequests = 0 -- WorldTimeRequests WE originated (mechanism evidence)
 -- Hours we adopted locally on the strength of a request the server has not answered yet. A
@@ -334,6 +340,7 @@ local function tickClock(now)
             -- must not then treat our own rest as a gap to close twice.
             if targetAbs then targetAbs = targetAbs + jump end
             pendingJump = pendingJump + jump
+            pendingSince = pendingSince or now -- finding 199
             -- OT3-1096: our rest moves our clock, not the world's sky: hold the sky back now,
             -- not a round trip later (the sun flashed to the rested hour and back).
             if splitSky then
@@ -725,9 +732,26 @@ local handlers = {}
 handlers.MP_WorldTime = function(data)
     if type(data.gameHour) ~= 'number' then return end
     target = data
-    targetAbs = targetAbsOf(data) + personalOffset
+    -- Finding 199: a heartbeat between a rest and its TimeOffset answer dropped the rest's
+    -- in-flight hours (pendingJump = 0), so until the answer the target sat that many hours
+    -- behind the clock and the slew walked the character's calendar back (a day counter could
+    -- see Day go back and forward). Keep them held -- unless the server's own clock took them
+    -- (a shared rest, [rules] restsPersonal off: the WorldTime is the echo) or no answer came.
+    local serverAbs = targetAbsOf(data)
+    local held = pendingJump
+    if held > 0 and targetAbs then
+        local advance = serverAbs - (targetAbs - personalOffset - pendingJump)
+        if advance > ECHO_HOURS then held = math.max(0, held - advance) end
+    end
+    if held > 0 and pendingSince and lastTickAt and lastTickAt - pendingSince > PENDING_HOLD_SECONDS then
+        held = 0
+    end
+    targetAbs = serverAbs + personalOffset + held
     timeApplied = timeApplied + 1
-    pendingJump = 0
+    pendingJump = held
+    if held == 0 then pendingSince = nil end
+    pendingSky = splitSky and math.min(pendingSky, held) or 0
+    applySkyLag()
     -- ADOPT THE WORLD'S CLOCK OUTRIGHT ON ARRIVAL. The server's clock free-runs whether or
     -- not anyone is connected, so a world left alone for an afternoon is game-DAYS ahead of
     -- a client that just booted. Slewing that difference walks the sky through cycle after
@@ -970,6 +994,7 @@ handlers.MP_TimeOffset = function(data)
     local covered = math.min(pendingJump, math.max(0, raw - personalRaw))
     if targetAbs then targetAbs = targetAbs - covered + (hours - personalOffset) end
     pendingJump = pendingJump - covered
+    if pendingJump <= 0 then pendingSince = nil end -- finding 199
     personalRaw = raw
     personalOffset = hours
     skyOffset = math.min(sky, hours)
@@ -982,6 +1007,7 @@ end
 function worldmp.timeRefused()
     if targetAbs and pendingJump > 0 then targetAbs = targetAbs - pendingJump end
     pendingJump = 0
+    pendingSince = nil
     pendingSky = 0 -- OT3-1096: the clock goes back, so the sky is not held behind it
     applySkyLag()
     timeRefused = timeRefused + 1
@@ -1130,6 +1156,7 @@ function worldmp.reset()
     timeRequests = 0
     timeRefused = 0
     pendingJump = 0
+    pendingSince = nil
     personalOffset = 0
     personalRaw = 0
     skyOffset = 0 -- OT3-1096: the next world's TimeOffset says again
