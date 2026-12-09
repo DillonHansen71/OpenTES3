@@ -2611,3 +2611,9 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   in this build'. The diff gained the Info line it reads (`[sky] sw1 strike bucket= dist= region=`, debuglog include,
   hunk headers renumbered): 30aca1dda1ab, `git apply --check` clean on 476509f45. Plan test s1611plan.test.ts 3/3,
   tsc clean, node --check ok. Unrun (no bake, no sweep). Row 23 and OT3-1693 updated.
+- Pass 256 (2026-12-09): loading, cell-to-cell travel. Read `Scene::prefetchNearbyFiles`, `streamfs.js` prefetch,
+  `TravelWindow::onTravelButtonClick`, `imagemanager.cpp`, the emscripten ICO budget, and the 2026-12-01 live
+  telemetry (3055 windows: 134 s stall, max 4.95 s, 21 windows over 1 s; slow reads named by the prefetch 7, unnamed
+  493, mostly BSA members). New note `loading-cell-travel-transitions.md`: T0 per-transition timing (P1), T1 prefetch
+  travel/Recall/Intervention destinations on window open (P1), T2 actor models in the cell prefetch (P1), T3 longer
+  cache expiry after M1 (P2), T4 spread the first-frame compile (P2), T5/T6 worker decode / threaded preload (P3).
