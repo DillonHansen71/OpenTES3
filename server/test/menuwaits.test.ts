@@ -85,9 +85,11 @@ test('retail: Fort Frostmoth altar and the temple shrines are found', { skip: !e
   assert.deepEqual(menuLocals(texts.get('daedraazura')), { talk: [1] });
   assert.deepEqual(menuLocals(texts.get('lugrubscript')).doonce, [-1, 1]);
   // finding 187: a local that only describes a relative move nobody keeps is never filed
-  assert.deepEqual(menuLocals(texts.get('shishi_door')), { doonce: [1, 2] });
-  assert.deepEqual(menuLocals(texts.get('movetriolith')), { on: [1, 2] });
-  assert.deepEqual(menuLocals(texts.get('bardoor')), { on: [1], open: [1] });
+  // proof 13 (s1595): and its timer, every value of it ('*'): replayed past its limit it ends the next move at once
+  assert.deepEqual(menuLocals(texts.get('shishi_door')), { doonce: [1, 2], timer: ['*'] });
+  assert.deepEqual(menuLocals(texts.get('movetriolith')), { on: [1, 2], timer: ['*'] });
+  assert.deepEqual(menuLocals(texts.get('bardoor')), { on: [1], open: [1], timer: ['*'] });
+  assert.deepEqual(menuLocals(texts.get('holamayancover')).timer, ['*']);
   assert.deepEqual(menuLocals(texts.get('holamayancover')).open, [1]);
   // pose scripts with a lasting effect are left alone (the crank's CellChanged Disable, the plague rock's global)
   assert.deepEqual(menuLocals(texts.get('nchulfetingthright')), {});
@@ -96,7 +98,14 @@ test('retail: Fort Frostmoth altar and the temple shrines are found', { skip: !e
 
 test('menuLocals (finding 187): the done-state of a relative move is a pose, not character state', () => {
   const shishi = 'short doOnce\nfloat timer\nif ( OnActivate == 1 )\n\tif ( doOnce == 0 )\n\t\tset doOnce to 1\n\tendif\nendif\nif ( doOnce == 1 )\n\tset timer to timer + GetSecondsPassed\n\t"in_velothi_platform_Shishi"->Move Z -50\n\tif ( timer > 5 )\n\t\tSet doOnce to 2\n\tendif\nendif';
-  assert.deepEqual(menuLocals(shishi), { doonce: [1, 2] });
+  assert.deepEqual(menuLocals(shishi), { doonce: [1, 2], timer: ['*'] });
+  // proof 13 (s1595): the timer, replayed past 5 after a relog, ended the next lowering after one frame
+  // (z -1152 -> -1153): every value of it is pose-only, and the content table never files any of them.
+  const t = ContentTable.defaults();
+  t.setMenuLocals({ shishi: { 'c:84600:0': menuLocals(shishi) } });
+  assert.equal(t.isMenuWait('Shishi', 'c:84600:0', 'Timer', 5.0123), true);
+  assert.equal(t.isMenuWait('shishi', 'c:84600:0', 'doonce', 2), true);
+  assert.equal(t.isMenuWait('shishi', 'c:84600:0', 'other', 5), false);
   // any lasting effect (an item, a global, an Enable/Disable) keeps the local filed
   assert.deepEqual(menuLocals(shishi.replace('Set doOnce to 2', 'Set doOnce to 2\n\tplayer->AddItem gold_001 5')), {});
   assert.deepEqual(menuLocals(shishi.replace('Set doOnce to 2', 'Set doOnce to 2\n\tset SomeGlobal to 1')), {});

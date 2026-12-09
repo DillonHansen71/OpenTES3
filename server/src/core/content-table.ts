@@ -819,17 +819,19 @@ export class ContentTable {
    *  placed object's script holds only while its own MessageBox waits for an answer (tools/
    *  scan-quests.mjs menuLocals: a shrine's QuestionState 10/20). Never filed, never replayed. */
   private rawMenuLocals: Record<string, Record<string, unknown>> | undefined = undefined;
-  private menuLocalWaits = new Map<string, Map<string, Set<number>>>();
+  private menuLocalWaits = new Map<string, Map<string, Set<number> | 'all'>>();
   setMenuLocals(table: Record<string, Record<string, unknown>>): void {
     this.rawMenuLocals = table;
-    const out = new Map<string, Map<string, Set<number>>>();
+    const out = new Map<string, Map<string, Set<number> | 'all'>>();
     for (const [cell, refs] of Object.entries(remapTableKeys(table, this.scanIdxMap) ?? {})) {
       if (!refs || typeof refs !== 'object') continue;
       for (const [r, v] of Object.entries(refs)) {
         if (!v || typeof v !== 'object') continue;
-        const names = new Map<string, Set<number>>();
+        const names = new Map<string, Set<number> | 'all'>();
         for (const [name, vals] of Object.entries(v as Record<string, unknown>)) {
           if (!Array.isArray(vals) || name.length > 64) continue;
+          // finding 187 (proof 13): '*' = every value (a relative move's timer: never filed).
+          if (vals.includes('*')) { names.set(name.toLowerCase(), 'all'); continue; }
           const set = new Set(vals.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x !== 0).slice(0, 16));
           if (set.size > 0) names.set(name.toLowerCase(), set);
         }
@@ -840,7 +842,8 @@ export class ContentTable {
   }
   /** finding 171: this value of this content ref's local only means "a MessageBox is waiting". */
   isMenuWait(cellKey: string, refKey: string, name: string, value: number): boolean {
-    return this.menuLocalWaits.get(`${cellKey.toLowerCase()}|${refKey}`)?.get(name.toLowerCase())?.has(value) === true;
+    const w = this.menuLocalWaits.get(`${cellKey.toLowerCase()}|${refKey}`)?.get(name.toLowerCase());
+    return w === 'all' || w?.has(value) === true;
   }
   get menuLocalRefCount(): number { return this.menuLocalWaits.size; }
 

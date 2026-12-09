@@ -27,3 +27,14 @@
 - **Proof:** `server/test/menuwaits.test.ts` synthetic + retail checks; 2 fail before, 6/6 after; menuwaits +
   questscan + quests 84/84; tsc clean. Needs a peer rebuild (phase tables). Scenario s1595 (skull, relog, skull
   again; plan test s1595plan 3/3) is written, unrun: its first sweep is the proof.
+
+- **Proof 13 (2026-12-04, ~/opentes3-work/logs/proof13b.out): s1595 FAILED twice, the fix was incomplete.** The
+  first lowering worked (-1152 -> -1403) and the platform was back up after the relog, but the second activation
+  moved it 1 unit (-1152 -> -1153). `doOnce` was no longer replayed, but `Shishi_door`'s `timer` (set from an
+  expression, so `poseLocals` listed nothing for it) was: it came back above 5, so the restarted lowering ran one
+  frame and set `doOnce` 2. The scenario is right; the fix missed the accumulator. **Follow-up fix (OT3-1671):**
+  `poseLocals` marks a local set from an expression as `['*']` (every value pose-only) and
+  `ContentTable.isMenuWait` treats `'*'` as every value, so it is never filed and old rows are dropped at replay.
+  Retail: the timers of shishi_door, bardoor, holamayancover, movetriolith, akula_doors, dwruins_ark_lv_a and the
+  cosmetic float/signrotate/test scripts. `menuwaits.test.ts`: 2 fail before, all pass after. Needs a peer rebuild
+  (phase tables), no engine rebake. s1595 is its proof. Status: **fixed, unbaked.**

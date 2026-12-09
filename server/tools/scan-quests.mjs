@@ -1591,14 +1591,17 @@ function poseLocals(lines, locals) {
   const body = lines.filter((l) => !/^\s*(short|long|float|begin|end)\b/i.test(l));
   if (body.some((l) => POSE_LASTING.test(l))) return {};
   const out = {};
+  const wild = new Set(); // a local set from an expression (a timer): every value is pose-only
   for (const l of body) {
     const m = /^\s*set\s+(\w+)\s+to\s+(.+?)\s*$/i.exec(l);
     if (!m) continue;
     const n = m[1].toLowerCase();
     if (!locals.has(n)) return {}; // a global or another object's member: a lasting write
     const v = /^\(?\s*(-?\d+)\s*\)?$/.exec(m[2]);
-    if (v && Number(v[1]) !== 0 && !(out[n] ?? []).includes(Number(v[1]))) (out[n] ??= []).push(Number(v[1]));
+    if (v) { if (Number(v[1]) !== 0 && !(out[n] ?? []).includes(Number(v[1]))) (out[n] ??= []).push(Number(v[1])); }
+    else wild.add(n); // proof 13 (s1595): Shishi_door's timer, replayed past 5, ended the next lowering after one frame
   }
+  for (const n of wild) out[n] = ['*'];
   return out;
 }
 
