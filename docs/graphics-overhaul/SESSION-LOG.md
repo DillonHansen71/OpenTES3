@@ -2591,3 +2591,8 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   drawn at `rtt size` (shared with refraction: 512/1024/1024) and blurred with 5 taps per water pixel. New note
   `water-sky-only-reflection-rtt.md`: WS1 one tap at detail 0, WS2 a separate 256 sky reflection target, WS3 half
   refraction (look call, behind OT3-1529), WS5 half-res geometry reflection later. Top: WS1+WS2, P2, no look change.
+- Pass 252 (2026-12-09): filed OT3-1692 "Water: sky-only reflection at 256 and one tap" (WS1+WS2, relates to OT3-1065)
+  and wrote its draft `~/opentes3-work/gfx-diffs-combined/ws12-water.diff` (`6d77af053f52`: water.cpp/.hpp 256 sky
+  reflection RTT + single tap at exterior detail 0, rebuild on interior switch; permutations.mjs sky-only water
+  programs). apply --check clean on `9e16769cc`, syn.sh rc 0 (with and without __EMSCRIPTEN__), reverted. DECISIONS-PENDING
+  row 22, proof s989 coast A/B at 1 lane.

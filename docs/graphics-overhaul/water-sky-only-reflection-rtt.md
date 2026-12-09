@@ -65,3 +65,14 @@ s989 same-bake A/B on a coast view (Seyda Neen dock, Vivec canal) with `?rtt=256
 **P2, top recommendation WS1 + WS2 together** (one small engine commit, no look change, every tier). WS3 waits for
 item 25's `?norefr=1` price and is superseded by OT3-1529 if that lands. Candidate ticket: "Water: sky-only
 reflection at 256 and one tap" (links OT3-1065).
+
+## Pass 252: ticket and draft
+
+Filed **OT3-1692** (Backlog, relates to OT3-1065). Draft `~/opentes3-work/gfx-diffs-combined/ws12-water.diff`
+(sha `6d77af053f52`, 96 lines, all `__EMSCRIPTEN__`-only): `Water::reflectionIsSkyOnly()` (exterior and
+reflection detail <= 0); the Reflection RTT uses `min(rtt size, 256)` when it is true (refraction unchanged);
+`reflectionBlurEnabled` is `0` then; `changeCell` rebuilds the material on an interior/exterior switch so both
+follow the cell. WebGPU: `WATER()` takes a `blur` flag and `permutations.mjs` adds the six sky-only water
+programs (WGSL regen at bake). Checks on `9e16769cc`: `git apply --check` clean; scratch apply, `syn.sh`
+rc 0 with and without `-D__EMSCRIPTEN__`, `node --check permutations.mjs` ok; reverted. Not baked. Proof: s989
+coast A/B, 1 lane (DECISIONS-PENDING row 22).
