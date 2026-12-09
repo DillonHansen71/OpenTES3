@@ -2046,6 +2046,49 @@ do
   package.loaded['scripts.mp.world'] = nil
 end
 
+-- ================================ world.lua: a jail term's answers, one per part (finding 198)
+-- Finding 126 sends a 40-day jail jump as 720 + 240. The server answers each part with its own
+-- TimeOffset (the running total). The first answer dropped the WHOLE in-flight jump and added
+-- only its own 720 h, so until the second answer the target sat 240 h behind the clock: a gap
+-- over SNAP_HOURS, snapped in one step. The prisoner's calendar went back ten days and then
+-- forward again, and every day counter (rent, WaitOneDay, the smiths) saw two new days.
+print('world.lua -- a split jail term is not snapped back between its answers (finding 198)')
+do
+  package.loaded['scripts.mp.world'] = nil
+  local g = { gamehour = 12, day = 16, month = 7, year = 427, dayspassed = 1 }
+  local envP = stubs.install({ globals = g })
+  local okLoad, worldmp = pcall(require, 'scripts.mp.world')
+  check('world.lua loads under the stubs (split answers)', okLoad, tostring(worldmp))
+  if okLoad then
+    worldmp.init({ playerFn = function() return nil end, ownIdFn = function() return 1 end })
+    local now = 100
+    local function tick(n) for _ = 1, (n or 1) do now = now + 0.3; worldmp.tick(now) end end
+    worldmp.handlers.MP_WorldTime({ gameHour = 12, day = 16, month = 8, year = 427, timeScale = 0 })
+    tick(2)
+    -- 40 days of jail: 16 Last Seed + 40 days = 25 Hearthfire (month 9, MWScript 8).
+    g.month = 8; g.day = 25
+    tick()
+    local n = 0
+    for _, c in ipairs(envP.calls.events) do if c.name == 'WorldTimeRequest' then n = n + 1 end end
+    check('finding 198: the term goes out as two parts', n == 2, tostring(n))
+    worldmp.handlers.MP_TimeOffset({ hours = 720, sky = 720, clock = 720, split = true })
+    tick(5)
+    check('finding 198: after the first answer the clock stays on the jail\'s last day (not snapped back)',
+      g.month == 8 and g.day == 25, 'month=' .. tostring(g.month) .. ' day=' .. tostring(g.day))
+    worldmp.handlers.MP_TimeOffset({ hours = 960, sky = 960, clock = 960, split = true })
+    tick(5)
+    check('finding 198: and after the second it is still there', g.month == 8 and g.day == 25 and math.abs(g.gamehour - 12) < 0.05,
+      'month=' .. tostring(g.month) .. ' day=' .. tostring(g.day) .. ' h=' .. tostring(g.gamehour))
+    -- A single rest still swaps its in-flight hours for the answer exactly (OT3-108).
+    g.gamehour = 20
+    tick()
+    worldmp.handlers.MP_TimeOffset({ hours = 968, sky = 960, clock = 968, split = true })
+    tick(5)
+    check('finding 198: a plain rest after it still lands on its own hour', math.abs(g.gamehour - 20) < 0.05, tostring(g.gamehour))
+  end
+  package.loaded['scripts.mp.world'] = nil
+end
+
 -- ================================ world.lua: a just-made item is credited when its record is acked
 -- s108: equiptest made a record, the drop went out 1.1 s later, and the server refused it as
 -- unowned (held 0): the per-event credit skipped a record with no net id yet and the 2 s

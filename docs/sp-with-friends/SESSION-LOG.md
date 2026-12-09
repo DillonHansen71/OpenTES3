@@ -1484,3 +1484,14 @@ All three: scenario only, no engine rebake, no peer rebuild; the next harness ru
   or companion lands the killing blow: B unpartied cannot reach A's fork (the summon lives in B's
   world); B partied is an owner through `sharesKill` (party + `creditEligible`) whatever landed the
   blow, the copy's `killerPlayerId` being the holder, and 197's fix grants the OnDeath. Next finding 198.
+
+## Pass 155 (2026-12-09): resting, waiting and time with friends
+
+- **Finding 198 (OT3-1694, fixed, client Lua):** a jail term over 30 days goes out in parts (126) and each
+  answer dropped all in-flight hours, so the calendar snapped back between answers. Lua runner test.
+- **Read, no defect:** time globals: no retail script writes GameHour/Day/Month/DaysPassed (only locals of
+  the same name); non-client calendar readers are the day counters (OT3-777) and the werewolves (world night).
+  Rent scripts (pub_*, hessionscript) and stronghold build timers are client class on the character's clock.
+  Disease scripts are world-class AddSpell carriers (catch, not progression). The rest interruption spawn
+  is gated (localSpawnsEnabled). Rest fastForwardAi (AiTravel jump) does not reach the peer's NPCs: an
+  accepted divergence, not logged. Next finding 199.

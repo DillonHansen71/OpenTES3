@@ -80,6 +80,9 @@ local pendingJump = 0
 -- OT3-1096: this is the CHARACTER's clock -- GameHour, Day, Month, Year and DaysPassed as every
 -- script and dialogue filter on this engine reads them -- and the drawn sky can stay behind it:
 local personalOffset = 0
+-- Finding 198: the server's whole offset (TimeOffset `hours`) at its last answer. Each answer
+-- covers only the hours its own request added (a jail term over 30 days goes out in parts).
+local personalRaw = 0
 -- OT3-1096: the part of personalOffset the sky shows (TimeOffset `sky`: whole days under the
 -- server's shared sky), so the engine draws the sun, moons and torches personalOffset - skyOffset
 -- hours behind the clock (mp.setSkyLagHours, DateTimeManager::getSkyTimeStamp): the world's
@@ -959,12 +962,20 @@ worldmp.handlers = handlers
 handlers.MP_TimeOffset = function(data)
     local sky = tonumber(data.sky) or tonumber(data.hours) or 0
     local hours = tonumber(data.clock) or sky
-    if targetAbs then targetAbs = targetAbs - pendingJump + (hours - personalOffset) end
-    pendingJump = 0
+    -- Finding 198: swap out only the in-flight hours THIS answer covers (the growth of the
+    -- server's total). A 40-day jail term is two requests and two answers; the first dropped the
+    -- whole jump and added back 720 h, so the slew snapped the prisoner's calendar back ten days
+    -- until the second answer, and every day counter saw two new days.
+    local raw = tonumber(data.hours) or hours
+    local covered = math.min(pendingJump, math.max(0, raw - personalRaw))
+    if targetAbs then targetAbs = targetAbs - covered + (hours - personalOffset) end
+    pendingJump = pendingJump - covered
+    personalRaw = raw
     personalOffset = hours
     skyOffset = math.min(sky, hours)
     splitSky = data.split == true
-    pendingSky = 0
+    -- Finding 198: hours still in flight (a later part's answer) keep the sky held back.
+    pendingSky = splitSky and math.min(pendingSky, pendingJump) or 0
     applySkyLag()
 end
 
@@ -1120,6 +1131,7 @@ function worldmp.reset()
     timeRefused = 0
     pendingJump = 0
     personalOffset = 0
+    personalRaw = 0
     skyOffset = 0 -- OT3-1096: the next world's TimeOffset says again
     splitSky = false
     pendingSky = 0
