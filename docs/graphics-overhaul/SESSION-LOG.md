@@ -2546,3 +2546,11 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
 - **236**: INDEX.md status box split hotfix 13 / hotfix 14; DECISIONS-PENDING.md "proof after a yes" now says every
   GPU proof runs `HARNESS_LANES=1`.
 - **240, s1546 root cause** (OT3-1538): `effects-s1546-shared-fade-root-cause.md`. No shared node/StateSet on the AlphaController path after 9f5cc2bc3; C-only 0.398 fits A's burst overlapping C's region. Fix plan: pairX discriminator, wider spacing + solo-run masks, test-hook probe only if shared.
+- **241, s1546 discriminator** (`855ce02b8`, OT3-1538, scenario only, unrun): pairX leg (A casts fire bite, a
+  different cast mesh, while C casts hearth heal; C off its solo curve there = measurement at fault, judged before
+  the shared-mesh verdict); SIDE 220 / GAP 450 (440 u apart); masks per region from each player's own solo runs,
+  asserted disjoint; `s1546plan.test.ts` +1.
+- **242, s1581 root cause** (OT3-1538): `effects-s1581-npc-light-root-cause.md`. Measurement fault: retail `light`
+  is Target range (area 30), the ordered ExplodeSpell -> AiCast fires a bolt away from Fargoth, so he never has
+  Light on the peer; invis/expired legs pass on both watchers (replication works). Plan: activeSpells:add on the
+  peer, peer-side light line before the watcher verdict, static pin on spell ranges.
