@@ -2545,3 +2545,4 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   (unmeasured).
 - **236**: INDEX.md status box split hotfix 13 / hotfix 14; DECISIONS-PENDING.md "proof after a yes" now says every
   GPU proof runs `HARNESS_LANES=1`.
+- **240, s1546 root cause** (OT3-1538): `effects-s1546-shared-fade-root-cause.md`. No shared node/StateSet on the AlphaController path after 9f5cc2bc3; C-only 0.398 fits A's burst overlapping C's region. Fix plan: pairX discriminator, wider spacing + solo-run masks, test-hook probe only if shared.
