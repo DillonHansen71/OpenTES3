@@ -2564,3 +2564,4 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
 - **245, rank 1 apply check** (head `c370389b5`): `rank1-all.diff` (`fb4978c9dfe0`, SG1+BR1+UA1+FL1+AU1) applies
   clean; scratch apply + syn-hooks.sh 18/18 ok (incl. renderingmanager.cpp), glue .js and link-openmw.sh parse; reverted.
   Standalone pass104 sg1/br1 and pass108 ua1 no longer apply but are superseded; no r2 needed. Still unbaked.
+- **246, hotfix-14 rank 1 proof plan** (`hotfix14-rank1-proof-plan.md`): off switch per part from rank1-all.diff (`?lightsets=0`, `?glleaf=0`, `?wgfastbind=0`, `?glglue=0`, `?alglue=0`; settings/link-time rollbacks), s989 + s1280 same-bake OFF/ON at `HARNESS_LANES=1`, numbers (frame ms p50/p95, main-thread CPU, draws, light stats, memory), bar (no pixel diff, draws equal, frame ms not >5% worse). Ids in `~/opentes3-work/hotfix14-graphics-proof.txt`.

@@ -40,7 +40,7 @@ moved into `APPROVE-PATCHES.md` / `DECISIONS-PENDING.md`, which are current. Eac
 
 **Rank 1 apply status (pass 245, head `c370389b5`):** `rank1-all.diff` (SG1+BR1+UA1+FL1+AU1, `fb4978c9dfe0`) applies clean,
 syntax ok on all 9 touched C++ files with and without test hooks; standalone pass-10x diffs are superseded (table in
-`perf-osg-patch-bundle-fl1-sg2-ua1b.md`). Ready for the next engine bake; not baked.
+`perf-osg-patch-bundle-fl1-sg2-ua1b.md`). Ready for the next engine bake; not baked. Hotfix-14 proof plan (s989 + s1280, same-bake OFF/ON, 1 lane, rollback per part): [`hotfix14-rank1-proof-plan.md`](hotfix14-rank1-proof-plan.md), ids in `~/opentes3-work/hotfix14-graphics-proof.txt`.
 
 ---
 
