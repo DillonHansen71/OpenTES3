@@ -29,7 +29,8 @@
 //      the content ref, a dialogue-result line): A's facts hold invDelta -2 on it, B's nothing. A
 //      relogs (a fresh engine: the cell state carries invDeltas). A's engine copy of the still
 //      unopened cupboard holds 2 after the wait, B's holds 4. Each opens it: A's view 2, B's 4.
-//   3. 159. A buys the iron tanto through Arrille's Barter window. B's window does not offer it.
+//   3. 159. A buys the iron tanto through Arrille's Barter window. B's window still offers B's own
+//      (crate stock is per character, OT3-640/OT3-82; OT3-1635 proof 13).
 //      A relogs: A still holds it, and A's window does not offer it again.
 // HOOKS (TEST_HOOKS): chest:adopt/open, chesttake, contstates, mwscript:, count:, give:, the quest
 // bot's talk:/service:/barter: rows. RETAIL DATA + managed peer + the scanner's tables + an engine
@@ -234,16 +235,20 @@ export default async function run(ctx) {
   await ctx.sleep(SETTLE_MS);
   await goodbye(a);
   assert.equal(await countOf(a, CRATE.item), 1, `A does not hold the ${CRATE.item} after buying it`);
+  // OT3-1635 (proof 13, and live): a merchant's crates and owned shelves are per character
+  // (DECISIONS-V2 OT3-640: "per character already", OT3-82/OT3-165), so B's window still offers B's
+  // own tanto. The first version asserted the shared-stock rule, which holds only for the
+  // merchant's own pack.
   const rb = await offered(ctx, b, CRATE.item);
   await closeAll(b);
-  assert.ok(!rb.ok, `${MERCHANT} offered B the ${CRATE.item} A bought`);
+  assert.ok(rb.ok, `${MERCHANT} did not offer B its own ${CRATE.item} after A bought A's (crate stock is per character): ${JSON.stringify(rb)}`);
   a = await relogFresh(ctx, a, 'uc-a', boot);
   await inShop(a);
   assert.equal(await countOf(a, CRATE.item), 1, `after the relog A holds no ${CRATE.item}`);
   const again = await offered(ctx, a, CRATE.item);
   await closeAll(a);
   assert.ok(!again.ok, `after the relog ${MERCHANT} offered the ${CRATE.item} again (finding 159: the crate row was wiped by the first resolve())`);
-  ctx.log('ok 3: the crate sale stayed sold for B and for A after a relog');
+  ctx.log('ok 3: the crate sale stayed sold for A after a relog; B kept its own tanto');
 
   const errs = a.luaErrors().concat(b.luaErrors());
   assert.equal(errs.length, 0, 'Lua errors:\n' + errs.join('\n'));

@@ -97,3 +97,9 @@ test('s1568 (proof 16cdd7c5): the facts are read by the runtime refKey (:1), the
   assert.ok(!/factOn\([^)]*CUPBOARD\.ref\)/.test(s), 'factOn must not be given the table key');
   srcMatch(s, /factOn\(fa, CUPBOARD\.key\)/);
 });
+
+test('s1568 (OT3-1635, proof 13): B is still offered its own crate tanto (crate stock is per character, DECISIONS-V2 OT3-640)', { skip }, () => {
+  const s = readFileSync(FILE, 'utf8');
+  srcMatch(s, /assert\.ok\(rb\.ok,/);
+  assert.ok(!/assert\.ok\(!rb\.ok/.test(s), 'B must not be asserted to lose the tanto A bought: the crate is per character');
+});
