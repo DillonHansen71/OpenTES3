@@ -86,3 +86,12 @@ test('s1580 (OT3-1220, proof 13): A and B are one party before the blows (an unp
   srcMatch(run, /await partyUp\(ctx, a, \[\[b, 'bot-b'\]\]\);/);
   assert.ok(run.indexOf('partyUp(') < run.indexOf('swingUntil('), 'the party forms before the first swing');
 });
+
+test('s1580 (pass 151 follow-up): the late joiner C is invited into a party of three before it watches', { skip }, () => {
+  const run = readFileSync(FILE, 'utf8');
+  srcMatch(run, /await partyUp\(ctx, a, \[\[c, 'bot-c'\]\], 3\);/);
+  const launch = run.indexOf("launchClient('bot-c'");
+  const party = run.indexOf("partyUp(ctx, a, [[c, 'bot-c']], 3)");
+  assert.ok(launch < party && party < run.indexOf('C sees the mark'), 'C parties up after launching and before its watch');
+  srcMatch(readFileSync(join(DIR, '_phase.mjs'), 'utf8'), /export async function partyUp\(ctx, lead, others, size = others\.length \+ 1\)/);
+});

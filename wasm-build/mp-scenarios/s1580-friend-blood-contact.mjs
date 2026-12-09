@@ -203,6 +203,9 @@ export default async function run(ctx) {
 
   // Negative (b): a client joining after the blows: its first MP_Stats is a resync.
   const c = await ctx.launchClient('bot-c', QUERY, BOOT);
+  // OT3-1220 (pass 151 follow-up): C joins the party (three members) so it shares A's fight copy;
+  // unpartied it would watch the untouched original and the negative would prove nothing.
+  await partyUp(ctx, a, [[c, 'bot-c']], 3);
   await c.cmd(at({ x: m.x - 40, y: m.y - WATCH, z: m.z }));
   await c.waitFor(`!!JSON.parse(window.omw.state.actorProbe||"{}")[${JSON.stringify(victim)}]`, 60_000, 'C sees the mark');
   await c.cmd(face(m));

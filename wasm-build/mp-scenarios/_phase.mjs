@@ -310,7 +310,8 @@ export async function relog(ctx, c, label, boot = BOOT, { puppets = true } = {})
 // ---------------------------------------------------------------- party (s198's handshake)
 export const acctName = (ctx, label) => `${label}-${ctx.runId}`;
 /** `lead` invites each of `others` (by their launch label) and they accept. */
-export async function partyUp(ctx, lead, others) {
+/** `size`: the party's size afterwards (a late joiner invited into a party that already has members). */
+export async function partyUp(ctx, lead, others, size = others.length + 1) {
   for (const [x, label] of others) {
     await lead.eval("window.omw.state.socialResult = ''; 'cleared'");
     await lead.cmd(`social:PartyInvite:${acctName(ctx, label)}`);
@@ -321,7 +322,7 @@ export async function partyUp(ctx, lead, others) {
     const from = JSON.parse(await x.eval("window.omw.state.partyInvites||'[]'"))[0].acct;
     await x.cmd(`social:PartyAccept:${from}`);
   }
-  const n = others.length + 1;
+  const n = size;
   for (const x of [lead, ...others.map(([c]) => c)]) {
     await x.waitFor(`(JSON.parse(window.omw.state.party||'{}').members||[]).length === ${n}`, STEP, `${x.name} sees a party of ${n}`);
   }
