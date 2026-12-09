@@ -2582,3 +2582,7 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
 - Pass 249 (2026-12-09): rank 2 refresh (integrated-GPU cap + FXC guard, OT3-1499/1500): `rank2-all.diff` (`6627337eabc9`)
   applies clean alone and on top of rank1-all.diff; scratch copy: wgsl-bake.mjs parses, gpu-class.test.ts 4 pass 0 fail;
   reverted. AMD 780M gap (pass 174) already fixed in the diff. No C++, no rebake for IG1/IG4. Still awaiting the maintainer.
+- Pass 250 (2026-12-09): rank 3 refresh (post-process AA + s1068 AA1-AA4): everything landed (`aaacef533`, `686f6bdb5`, `5337d9aed`,
+  `d120f037c`), no diff left; edgeaa.test.ts 21/0/1 skip on head `5670a9cc4`; open item is one s1068 run (OT3-1300 views unrun since
+  bada13b8). DECISIONS-PENDING.md: per-row status table (ready + applies on head for rows 1-9 and looks; 1359 stacked on 1273, 1233/1651
+  stacked on the full order; FL1 needs builder rebuild; K34/K1/#21 measure-first; #18 landed). Full 17-diff stack rc 0 on a scratch copy.

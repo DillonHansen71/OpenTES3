@@ -5,6 +5,32 @@ Replaces the scattered briefs (APPROVE-PATCHES.md, look-calls.md, SUMMARY-2026-1
 Every engine item has a page flag that turns it off with no rebuild. ms = est. per frame on the A750 (16.7 ms = 60 fps).
 One engine bake (fresh WGSL) plus one peer build carries every "yes" below.
 
+## Status per row (pass 250, 2026-12-09, head `5670a9cc4`; passes 244-250)
+
+`git apply --check` on `5670a9cc4` (diffs in `~/opentes3-work/gfx-diffs-combined/`, sha256 prefix in brackets). The whole
+17-diff stack (rows 1-9, then looks 1237, 1273, 1288, 1359, 1350, 1233, 1651, 1672) applies rc 0 in that order on a
+`git archive` copy. Nothing below is applied or baked.
+
+| row | status |
+|---|---|
+| 1 rank1-all | **ready, diff applies on head `5670a9cc4`** (`fb4978c9dfe0`; syn-hooks 18/18 at pass 245; labels audited pass 247; proof plan `hotfix14-rank1-proof-plan.md`, pass 246). Needs an engine rebake. FL1 (OT3-1505) is NOT in it. |
+| 1b FL1 (OT3-1505, ICO flush) | **needs a builder rebuild**: OSG hunk `fl1-osg.diff` (`8eabff04dcaa`, pass 248) applies to `deps/src/osg`, not the repo; build-deps.sh osg, `openmw-builder64:1` rebuild, then engine rebake. Measure-first after that (s989 OFF/ON). |
+| 2 rank2-all | **ready, applies on head** (`6627337eabc9`, alone and on rank 1; gpu-class.test.ts 4/0, pass 249). Page/server only, no C++ rebake for IG1/IG4. |
+| 3 rank5-tod | ready, applies on head (`5b0bc87e9645`); engine rebake. |
+| 4 rank6-parity | ready, applies on head (`31d558cb5302`); engine rebake (fresh WGSL). |
+| 5 rank6b-iw1 | ready, applies on head (`970d9d86fdb8`); engine rebake. |
+| 6 rank7-hidpi-hu1 | ready, applies on head (`a21e54bb9b53`). |
+| 7 rank10-localmap | ready, applies on head (`619d76301618`); engine rebake. |
+| 8 K34 | ready, applies on head (`ebd062822b6c`); **measure-first** (`[mem]` A/B after 10 min on `?tier=low`). |
+| 9 K1 | ready, applies on head (`06294f3863cd`); **measure-first** (low-tier `[mem]` A/B). |
+| 10, 11, 12, 14, 17 looks 1237/1273/1288/1350/1672 | ready, each applies on head alone. |
+| 13 look 1359 | ready, **stacked on 1273** (applies after it, not alone). |
+| 15, 16 looks 1233/1651 | ready, **stacked**: apply only after rows 1-9 and the looks before them in the order above (fail alone on water.hpp / game.hpp). |
+| 18 OT3-1283 | **landed, no decision left to act on**: AA1-AA4 are on OpenTES3 (`aaacef533` OT3-1283 at 4%, `686f6bdb5` OT3-1289, `5337d9aed` OT3-1295, `d120f037c` OT3-1300); edgeaa.test.ts 21/0/1 skip on head (pass 250). The old `rank3-aa-checks.pre*.diff` are superseded. Unproven until the next s1068 run (1 lane). |
+| 19 TD2 | no diff (recommend no). |
+| 20 OT3-1450 | harness diff, no bake; choice (b). |
+| 21 OT3-1178 | no diff; measure-first via s1280 `?noshadow=1`. |
+
 | # | decision | what the player sees | cost / benefit | risk | recommend | proof after a yes |
 |---|---|---|---|---|---|---|
 | 1 | `rank1-all` (OT3-1503/1514/1513/1506/1502/1510) | smoother frames, same picture | -5.6..-7.5 ms GL2, -4.5..-6.9 ms WebGPU | glue bugs; 6 off flags | **yes** | s989/s990 `?glglue=check`, WebGPU parity `?wgfastbind=0` vs on, s1285 `?lightsets=0` |

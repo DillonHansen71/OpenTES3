@@ -44,6 +44,8 @@ syntax ok on all 9 touched C++ files with and without test hooks; standalone pas
 
 **Rank 2 refresh (pass 249):** `rank2-all.diff` (`6627337eabc9`, OT3-1499 IG1/IG4 + OT3-1500 FX1) applies clean on HEAD alone and on rank 1; gpu-class.test.ts 4/0 on a scratch apply; AMD APU gap already closed in it. Page/server only, still awaiting the maintainer; not applied. Details: [`perf-integrated-gpu-shadow-cap.md`](perf-integrated-gpu-shadow-cap.md).
 
+**Rank 3 refresh (pass 250, head `5670a9cc4`):** the post-process AA pass is live since release 5 and its s1068 checks AA1-AA4 (OT3-1283/1289/1295/1300) all landed (`aaacef533`, `686f6bdb5`, `5337d9aed`, `d120f037c`); no ready diff is left (the `rank3-aa-checks.pre*.diff` copies are superseded and no longer apply). edgeaa.test.ts 21 pass 0 fail 1 skip on head. No AA shader change since; the last s1068 run is `sweep-bada13b8`, so the OT3-1300 close-NPC and Mages-night views are still unrun: the next s1068 (1 lane) is the only open item. DECISIONS-PENDING.md now carries a per-row status (pass 250).
+
 ---
 
 # Full history (chronological)
