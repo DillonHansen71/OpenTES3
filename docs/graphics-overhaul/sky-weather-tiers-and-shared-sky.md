@@ -84,4 +84,4 @@ textures, our GPL code). SW3 needs the WebGPU permutations regenerated.
 ## Proof
 
 SW1: two harness clients in one region forced into a Thunderstorm with the `weather:N` test command (`player.lua:2060`), log the
-strike times on both; they must match within one frame. SW2: frame time A/B as above. SW3: s989 transition stills.
+strike times on both; they must match within one frame. **Written as s1611-shared-lightning.mjs** (OT3-1693, pass 255; unrun): it reads the `[sky] sw1 strike bucket=<n> dist=<d> region=<seed>` line the diff now logs (30aca1dda1ab), matches every strike within one 0.25 s bucket with the same distance, holds each client to 1..12 strikes/min, and fails 'SW1 not in this build' when neither client logs a strike. SW2: frame time A/B as above. SW3: s989 transition stills.

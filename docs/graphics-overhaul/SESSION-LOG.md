@@ -2605,3 +2605,9 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
   weather.cpp/.hpp): thunder rolls once per 0.25 s bucket of the shared sky clock from splitmix64(bucket, region, weather),
   vanilla rate and flash curve kept, distance from the same hash. `git apply --check` on 99e47632f ok, syn.sh rc 0,
   reverted. DECISIONS-PENDING row 23 (proof: new two-client s1605).
+- Pass 255 (2026-12-09): SW1's proof written as **s1611-shared-lightning.mjs** (s1605 was taken by OT3-1691; s1606-s1610
+  left for rest/time). Two clients in Seyda Neen, `weather:5` Thunderstorm, 45 s settle, 60 s of strike lines; every
+  strike matched within one 0.25 s bucket with the same distance, 1..12 strikes/min each, no strike line = FAIL 'SW1 not
+  in this build'. The diff gained the Info line it reads (`[sky] sw1 strike bucket= dist= region=`, debuglog include,
+  hunk headers renumbered): 30aca1dda1ab, `git apply --check` clean on 476509f45. Plan test s1611plan.test.ts 3/3,
+  tsc clean, node --check ok. Unrun (no bake, no sweep). Row 23 and OT3-1693 updated.
