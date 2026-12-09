@@ -1471,3 +1471,16 @@ All three: scenario only, no engine rebake, no peer rebuild; the next harness ru
   Server only. Quest loot already reaches the joiner through 196's onDead. The reverse order (the
   forked player follows the other) drops the fight; the target stands for both, no strand.
   Next finding 198.
+
+## Pass 154 (2026-12-09): s1605 for 197, and the other fork paths to OnDeath
+
+- **s1605 (OT3-1691), written, unrun (a9503015b):** B holds MT_WritGalasa 10, A forks Galasa Uvayn
+  (Fight 30, BILL_MT_WritGalasa) unpartied, B parties up mid-fight and helps, A kills: B reads 80/90,
+  no `quest.ondeath_not_own_world` for B, A stays at none; kept after the split and a relog.
+  `s1605plan.test.ts` (the OnDeath lines, the cell, Fight, the 10/80 entries from Morrowind.esm).
+- **Audited, no finding:** (a) A alone kills the target in A's fork while unpartied B holds the writ:
+  `variantDeath` takes witnesses only from viewers in the copy's phase, so B is neither witness nor
+  owner, gets no OnDeath and no fact; the original stands for B and the writ stays open. (b) B's summon
+  or companion lands the killing blow: B unpartied cannot reach A's fork (the summon lives in B's
+  world); B partied is an owner through `sharesKill` (party + `creditEligible`) whatever landed the
+  blow, the copy's `killerPlayerId` being the holder, and 197's fix grants the OnDeath. Next finding 198.

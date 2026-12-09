@@ -21,8 +21,8 @@
 - **Fix (OT3-1691):** `ownWorldAgrees` reads `forked` as no fact. Finding 066 is unchanged (an
   `enabled`-only actor still disagrees). Server only, no rebake, no peer rebuild.
 - **Proof:** `partyphase.test.ts` "finding 197" (fails before); partyphase, phasefork, borrowedusenote,
-  questloot 115/0; tsc clean. Browser proof: s1604 covers the joiner's death (196); a writ scenario is
-  a follow-up.
+  questloot 115/0; tsc clean. Browser proof: s1604 covers the joiner's death (196); s1605 (a9503015b, unrun)
+  plays the writ itself (MT_WritGalasa 10 by the quest: seam, Galasa Uvayn in the Hlaalu Treasury).
 - **Reverse order (checked, no strand):** A, forked, accepts B's invite and follows B: the fork phase
   empties, the copy is retired (`gone`, A's fact cleared), the fight drops (FORK_ENDED_WOUNDED). The
   target stands alive in both worlds, so A's quest kill is still there to make. Not a strand.
