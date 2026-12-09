@@ -47,6 +47,7 @@ import { PickpocketRolls } from './pickpocket';
 import { ScriptFx, SCRIPT_FX_EVENTS } from './scriptfx';
 import { isWorldSetupScript } from './worldsetup';
 import { takeSent, takeDone } from './takesinflight';
+import { moveStolen, type StolenEntry } from './stolen';
 import { InvEcho, invDeltaOf, withInvDelta, planTake, consumeDelta, deltaCount, lockedByFact, lockRefused, privateSwing, doorOpenRelayed,
   refHiddenFor, variantInvDelta, negateDelta, type ContentLock } from '../phase/inventory';
 
@@ -548,7 +549,7 @@ export function cellStateBody(cellKey: string, doc: CellDoc, deaths: string[], w
   for (const key of unlockedBy(doc, charId)) locks[key] = {}; // OT3-381: what this character opened by hand
   const body: Record<string, JsLike> = {
     cellKey,
-    placed: Object.values(doc.placed).map(({ byAccount: _owner, owner: _private, phases: _phases, ...p }) => p), // the owner (and OT3-805 phases) stay server-side
+    placed: Object.values(doc.placed).map(({ byAccount: _owner, owner: _private, phases: _phases, stolen: _stolen, ...p }) => p), // the owner (and OT3-805 phases) stay server-side
     deleted: [...doc.deleted, ...takenBy(doc, charId)],
     moved: { ...doc.moved },
     locks,
@@ -1056,6 +1057,42 @@ export class WorldState {
   // player is believed to hold, or undefined when we have no doc to judge by (never punish
   // missing information).
   private heldCount?: (player: Player, recordId: string) => number | undefined;
+
+  // OT3-1689 (finding 195): STOLEN GOODS DROPPED FOR A FRIEND. A trade and the mail move the
+  // stolen marks with the items (trade.ts moveStolen); a drop moved none, so a stolen spoon
+  // dropped and picked up by a friend arrived clean and the thief kept a mark for a spoon they
+  // no longer held. The drop records the dropper's marks for the dropped count on the placed
+  // object; the dropper keeps them meanwhile (their engine does: a drop changes no registry,
+  // and picking your own drop back up stays vanilla -- a no-op here). Another character's
+  // accepted take moves them: off the dropper (bounded by what they still hold of that id),
+  // onto the taker, and each connected engine gets its whole new list the way a trade's
+  // TradeApply.stolen gives it, so its next PlayerStolen snapshot does not overwrite the move.
+  private stolenStore?: { stolenOf(charId: string): StolenEntry[] | undefined; updateStolen(charId: string, fn: (list: StolenEntry[]) => StolenEntry[]): StolenEntry[] };
+
+  setStolenStore(s: { stolenOf(charId: string): StolenEntry[] | undefined; updateStolen(charId: string, fn: (list: StolenEntry[]) => StolenEntry[]): StolenEntry[] }): void {
+    this.stolenStore = s;
+  }
+
+  private dropMarks(player: Player, recordId: string, count: number): { stolen?: { from: string; marks: StolenEntry[] } } {
+    const mine = this.stolenStore?.stolenOf(player.charId);
+    if (!mine?.length) return {};
+    const m = moveStolen(mine, [], [{ id: recordId, n: count }]);
+    return m.changed ? { stolen: { from: player.charId, marks: m.to } } : {};
+  }
+
+  private takeMarks(player: Player, recordId: string, count: number, carried: { from: string; marks: StolenEntry[] }): void {
+    const store = this.stolenStore;
+    if (!store || carried.from === player.charId) return; // your own drop back: your marks never left
+    const n = Math.min(count, carried.marks.reduce((a, e) => a + e.count, 0));
+    // Read-modify-write on each doc (an offline dropper's is loaded, never taken as empty).
+    const giver = store.updateStolen(carried.from, (l) => moveStolen(l, [], [{ id: recordId, n }]).from);
+    const taker = store.updateStolen(player.charId, (l) => moveStolen(carried.marks, l, [{ id: recordId, n }]).to);
+    log('info', 'world.stolen_marks_taken', { by: player.name, recordId, n });
+    const tell = (p: Player | undefined, list: StolenEntry[]) =>
+      p?.peer.sendEvent('TradeApply', { id: 0, remove: [], add: [], stolen: list as unknown as JsLike });
+    tell(player, taker);
+    tell(this.roster.inWorld().find((p) => !p.system && p.charId === carried.from), giver);
+  }
 
   setInventoryOracle(fn: (player: Player, recordId: string) => number | undefined): void {
     this.heldCount = fn;
@@ -4842,7 +4879,8 @@ export class WorldState {
       if (live) owner = { id: live.ownerId, charId: world };
     }
     const placed = { netId, recordId, cellKey, x, y, z, rotZ, count, byId: player.id, ...(player.system ? {} : { byAccount: player.accountKey }), ...(actor ? { actor: true } : {}), ...(Object.keys(state).length ? { state } : {}),
-      ...(owner ? { owner: { charId: owner.charId, at: Date.now() } } : {}), ...(phases ? { phases } : {}) };
+      ...(owner ? { owner: { charId: owner.charId, at: Date.now() } } : {}), ...(phases ? { phases } : {}),
+      ...(fromInventory && !player.system && !actor ? this.dropMarks(player, recordId, count) : {}) };
     doc.placed[netRefKey(netId)] = placed;
     this.cells.markDirty(cellKey);
     if (owner) {
@@ -4854,7 +4892,7 @@ export class WorldState {
     // Ack first: the requester is in the cell-scoped broadcast set, and per-connection
     // WS FIFO guarantees it maps tempId->netId before its own ObjectPlace arrives.
     player.peer.sendEvent('ObjectSpawnAck', { tempId, netId });
-    const { byAccount: _owner, owner: _private, phases: _phases, ...wire } = placed;
+    const { byAccount: _owner, owner: _private, phases: _phases, stolen: _stolen, ...wire } = placed;
     // A private spawn is shown to its owner's world only (them, party members following them);
     // OT3-805: a phase spawn to the viewers of its phases only.
     this.relayCell(cellKey, 'ObjectPlace', wire, owner ? (p) => p.system !== true && this.viewerOf(p, cellKey) !== owner.charId
@@ -5142,6 +5180,7 @@ export class WorldState {
     const placedObj = doc.placed[ref.key];
     if (placedObj) itemSources.credit(player, 'pickup', placedObj.recordId, placedObj.count, cellKey); // OT3-278
     if (placedObj?.state?.soul && !player.system) notePickedSoul(player, placedObj.recordId, placedObj.state.soul); // OT3-961
+    if (placedObj?.stolen && !player.system) this.takeMarks(player, placedObj.recordId, placedObj.count, placedObj.stolen); // OT3-1689
     delete doc.placed[ref.key];
     delete doc.moved[ref.key];
     delete doc.locks[ref.key];

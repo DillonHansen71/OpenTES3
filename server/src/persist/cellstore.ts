@@ -15,6 +15,7 @@ import type { CellGate } from '../core/hubcells';
 import type { ItemStateDoc } from './playerstore';
 import { addStates, entryKey } from '../core/containerstates';
 
+import type { StolenEntry } from '../core/stolen';
 const CELL_MIGRATIONS = [
   {
     name: '001-world',
@@ -187,6 +188,10 @@ interface PlacedObject {
   /** OT3-805: a sim peer's summon of a phase-tagged actor: the summoner's phase keys. Listed and
    *  relayed only to viewers in one of them; never on the wire. Absent = every phase. */
   phases?: string[];
+  /** OT3-1689 (finding 195): a human's drop of stolen goods: the dropper's character and the
+   *  stolen marks the dropped stack carries (stolen.ts moveStolen, bounded by the count). Moved
+   *  to whoever else's take the server accepts. Never on the wire. */
+  stolen?: { from: string; marks: StolenEntry[] };
 }
 
 // OT3-969: `st` is the entry's stateful stacks (wear, charge, soul), the shape of a character's

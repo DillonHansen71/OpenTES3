@@ -49,7 +49,7 @@ import { evictUnreferenced, scanFiles } from './core/recordevict';
 import { RecordStore } from './persist/recordstore';
 import { BanStore } from './persist/banstore';
 import { avatarStateBody, dropRaiseCauses, pushAvatarsToPeer, recentlyLeft, spendLeft, stampItemStates } from './core/playerstate';
-import { UNSTOLEN_GRACE_MS } from './core/stolen';
+import { UNSTOLEN_GRACE_MS, type StolenEntry } from './core/stolen';
 import type { StateCtx } from './core/playerstate';
 import { WorldState } from './core/worldstate';
 import { Combat } from './core/combat';
@@ -1084,6 +1084,17 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
   world.respawnRules = config.respawn; // OT3-641
   world.personalOffsetHours = (p) => playerStore.getCached(p.charId)?.timeOffsetHours ?? 0;
 
+  world.setStolenStore({ // OT3-1689: stolen marks carried by a dropped stack
+    stolenOf: (charId) => playerStore.getCached(charId)?.stolen,
+    updateStolen: (charId, fn) => {
+      let out: StolenEntry[] = [];
+      playerStore.update(charId, (doc) => {
+        out = fn(doc.stolen ?? []);
+        if (out.length) doc.stolen = out; else delete doc.stolen;
+      }, 'now');
+      return out;
+    },
+  });
   world.setInventoryOracle((player, recordId) => {
     const inv = playerStore.getCached(player.charId)?.inventory;
     if (!inv) return undefined; // no doc to judge by: never treated as guilt
