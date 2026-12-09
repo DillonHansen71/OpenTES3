@@ -83,5 +83,26 @@ test('s1546: rightOf puts a positive side on the viewer\'s right (A, side -SIDE,
   assert.ok(Math.abs(e.x - 100) < 1e-9 && Math.abs(e.y + 10) < 1e-9, JSON.stringify(e));
   const src = readFileSync(FILE, 'utf8');
   srcMatch(src, /const A_AT = ahead\(-SIDE\), C_AT = ahead\(SIDE\)/);
-  srcMatch(src, /mask\[\(i % W\) < W \/ 2 \? 'A' : 'C'\]/, 'the left half is A');
+  
+});
+
+// OT3-1538 (hotfix 13 run: C 0.398 off its curve, A on it): the casters stood 180 u apart and A's additive burst
+// spilled into C's half-frame mask. Spread geometry, per-region masks from each player's own solo runs (asserted
+// disjoint), and the discriminator leg pairX (A casts a DIFFERENT cast mesh while C casts hearth heal).
+test('s1546 (OT3-1538): spread casters, per-solo masks asserted disjoint, the pairX discriminator', { skip }, async () => {
+  const m = await import(pathToFileURL(FILE).href) as { GAP?: number; SIDE?: number; SPELL_X?: string; maskOverlap?: (a: Uint8Array, b: Uint8Array) => number };
+  assert.ok((m.SIDE ?? 0) >= 220 && (m.GAP ?? 0) >= 450, `SIDE ${m.SIDE} GAP ${m.GAP}`);
+  assert.equal(typeof m.maskOverlap, 'function');
+  assert.equal(m.maskOverlap!(Uint8Array.from([1, 1, 0, 0]), Uint8Array.from([0, 1, 1, 0])), 1);
+  assert.equal(m.maskOverlap!(Uint8Array.from([1, 0]), Uint8Array.from([0, 1])), 0);
+  assert.ok(m.SPELL_X && m.SPELL_X !== 'hearth heal', `SPELL_X ${m.SPELL_X}`);
+  const src = readFileSync(FILE, 'utf8');
+  srcNoMatch(src, /\(i % W\) < W \/ 2 \? 'A' : 'C'/, 'no half-frame masks');
+  srcMatch(src, /MASK_RUNS = \{ A: \['soloA1', 'soloA2'\], C: \['soloC'\], X: \['soloX'\] \}/);
+  srcMatch(src, /overlap\.AC === 0 && overlap\.XC === 0/);
+  const pair = src.indexOf("await once('pair', a, c)"), sx = src.indexOf("await once('soloX', a)"), px = src.indexOf("await once('pairX', a, c)");
+  assert.ok(pair > 0 && sx > pair && px > sx, `pair ${pair} < soloX ${sx} < pairX ${px}`);
+  srcMatch(src, /errX = \{ C: meanErr\(cur\.pairXC, cur\.soloC\) \}/);
+  const dx = src.indexOf('errX.C !== null && errX.C <= PAIR_MAX'), ec = src.indexOf('err.C !== null && err.C <= PAIR_MAX');
+  assert.ok(dx > 0 && ec > dx, 'the discriminator is judged before the shared-mesh verdict, which stays');
 });

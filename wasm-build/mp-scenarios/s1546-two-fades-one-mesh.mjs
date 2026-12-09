@@ -70,7 +70,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runLine } from './_trib.mjs';
 import { RETAIL } from './_phase.mjs';
-import { prepareCast } from './_spell.mjs';
+import { FIRE_BITE, prepareCast } from './_spell.mjs';
 import { decodePng, encodePng } from '../image-diff.mjs';
 import { SERVER_RULES, SPOTS, faceCommand, shaderErrors } from '../look-ab.mjs';
 
@@ -87,14 +87,21 @@ export const timeoutMs = 30 * 60_000;
 export const serverRules = SERVER_RULES; // clock frozen, personal rest sky (s990)
 
 const SPELL = 'hearth heal'; // retail, self, Restore Health 20-80 1 s, cost 13: castStatic VFX_RestorationCast
+// THE DISCRIMINATOR (OT3-1538, docs/graphics-overhaul/effects-s1546-shared-fade-root-cause.md step 1): A casts a
+// spell whose cast static is a DIFFERENT mesh (fire bite: Destruction, VFX_DestructCast, not magic_cast_restore.nif)
+// while C casts hearth heal. A different NIF cannot share a uniform with C's copy, so if C still leaves its solo curve
+// in pairX the measurement (overlap, mask) is at fault, not the engine.
+export const SPELL_X = FIRE_BITE;
 const STAGGER_MS = 500, BURST_MS = 2_200, COOLDOWN_MS = 4_000;
 const MASK_D = 60, MIN_MASK = 800, CONTROL_D = 6, ONSET = 0.2;
 const WINDOW = [0.45, 1.1]; // seconds after a region's onset: the overlap, where the old code diverges
 const NOISE_MAX = 0.10, PAIR_MAX = 0.15;
 export const WEATHER_SETTLE_MS = 90_000; // s990's MEASURE_LOOK_WEATHER_S: a weather transition runs ~67 s
 
-// B at the spawn looking along the street yaw; A and C 350 u ahead, 90 u either side of the axis.
-const YAW = 78.7, GAP = 350, SIDE = 90;
+// B at the spawn looking along the street yaw; A and C GAP u ahead, SIDE u either side of the axis.
+// OT3-1538 (hotfix 13 run): at GAP 350 / SIDE 90 (180 u apart) A's additive burst spilled into C's half and C read
+// 0.398 off its curve while A stayed on it. Spread: 440 u apart, 450 u out, each burst in its own part of the frame.
+export const YAW = 78.7, GAP = 450, SIDE = 220;
 const B_AT = { ...SPOTS.spawn };
 // Facing yaw (clockwise from north), forward is (sin, cos) and B's RIGHT is (cos, -sin): side > 0 is right.
 // (The hotfix 10 proof, 4af9ae17, had the sign the other way: A stood on the right and C on the left, so
@@ -147,6 +154,13 @@ export function dropCalm(mask, calmFrames, calmRef, d = MASK_D) {
     if (d3(img, calmRef, i * 4) > d) for (const m of Object.values(mask)) if (m[i]) { m[i] = 0; dropped++; }
   }
   return dropped;
+}
+
+/** Pixels set in both masks (the regions must be disjoint: one burst's rim inside the other's region sums). */
+export function maskOverlap(m1, m2) {
+  let n = 0;
+  for (let i = 0; i < m1.length; i++) if (m1[i] && m2[i]) n++;
+  return n;
 }
 
 /** Screenshots of B as fast as CDP gives them, for BURST_MS from t0 (ms, Date.now()). */
@@ -229,20 +243,29 @@ export default async function run(ctx) {
   await once('soloA2', a);
   await once('soloC', c);
   await once('pair', a, c);
+  // The discriminator: A switches to a spell with another cast mesh; soloX gives its region, pairX judges C beside it.
+  await prepareCast(a, ctx, SPELL_X, 'destruction');
+  { const p = await place(ctx, a, A_AT); await a.cmd(faceCommand(p, YAW + 180, 0)); }
+  await ctx.sleep(2_000);
+  await once('soloX', a);
+  await once('pairX', a, c);
 
-  // Masks: left half for A, right half for C, less what moved in the calm burst; the control box is the wall (CONTROL_BOX;
-  // the sky strip scrolled with the clouds).
+  // Masks: each region from its OWN solo runs only (OT3-1538: the old half-frame masks over every run took A's rim
+  // into C's region), less what moved in the calm burst; the regions must not overlap. The control box is the wall
+  // (CONTROL_BOX; the sky strip scrolled with the clouds).
   const W = plate.width, H = plate.height, N = W * H;
   const imgs = Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, r.frames.map((f) => ({ t: f.t, img: load(f.file) }))]));
   const refs = Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, load(r.ref)]));
-  const mask = { A: new Uint8Array(N), C: new Uint8Array(N) };
-  for (const [k, fr] of Object.entries(imgs)) for (const { img } of fr) for (let i = 0; i < N; i++) {
-    if (d3(img, refs[k], i * 4) > MASK_D) mask[(i % W) < W / 2 ? 'A' : 'C'][i] = 1;
+  const mask = { A: new Uint8Array(N), C: new Uint8Array(N), X: new Uint8Array(N) };
+  const MASK_RUNS = { A: ['soloA1', 'soloA2'], C: ['soloC'], X: ['soloX'] };
+  for (const [region, names] of Object.entries(MASK_RUNS)) for (const k of names) for (const { img } of imgs[k]) for (let i = 0; i < N; i++) {
+    if (d3(img, refs[k], i * 4) > MASK_D) mask[region][i] = 1;
   }
   const calmDropped = dropCalm(mask, calm.frames.map((f) => load(f.file)), load(calm.ref));
-  const size = { A: mask.A.reduce((s, v) => s + v, 0), C: mask.C.reduce((s, v) => s + v, 0) };
+  const size = { A: mask.A.reduce((s, v) => s + v, 0), C: mask.C.reduce((s, v) => s + v, 0), X: mask.X.reduce((s, v) => s + v, 0) };
+  const overlap = { AC: maskOverlap(mask.A, mask.C), XC: maskOverlap(mask.X, mask.C) };
   const mimg = { width: W, height: H, data: Buffer.alloc(N * 4) };
-  for (let i = 0; i < N; i++) mimg.data.set([mask.A[i] ? 255 : 0, mask.C[i] ? 255 : 0, 0, 255], i * 4);
+  for (let i = 0; i < N; i++) mimg.data.set([mask.A[i] ? 255 : 0, mask.C[i] ? 255 : 0, mask.X[i] ? 255 : 0, 255], i * 4);
   writeFileSync(join(OUT, `${RENDERER}-masks.png`), encodePng(mimg));
   const D = (img, ref, m) => { let s = 0; for (let i = 0; i < N; i++) if (m[i]) s += d3(img, ref, i * 4); return s; };
 
@@ -265,27 +288,36 @@ export default async function run(ctx) {
     const d = ts.map((t) => [at(x.pts, t), at(y.pts, t)]).filter(([u, v]) => u !== null && v !== null).map(([u, v]) => Math.abs(u - v));
     return d.length ? Number((d.reduce((s, v) => s + v, 0) / d.length).toFixed(3)) : null;
   };
-  const pkA = peakOf('soloA1', 'A'), pkC = peakOf('soloC', 'C');
+  const pkA = peakOf('soloA1', 'A'), pkC = peakOf('soloC', 'C'), pkX = peakOf('soloX', 'X');
   const cur = {
     soloA1: curve('soloA1', 'A', pkA), soloA2: curve('soloA2', 'A', pkA), soloC: curve('soloC', 'C', pkC),
     pairA: curve('pair', 'A', pkA), pairC: curve('pair', 'C', pkC),
+    soloX: curve('soloX', 'X', pkX), pairXA: curve('pairX', 'X', pkX), pairXC: curve('pairX', 'C', pkC),
   };
   const noise = meanErr(cur.soloA1, cur.soloA2);
   const err = { A: meanErr(cur.pairA, cur.soloA1), C: meanErr(cur.pairC, cur.soloC) };
+  const errX = { C: meanErr(cur.pairXC, cur.soloC) }; // the discriminator: C beside a DIFFERENT mesh
   const stagger = cur.pairA.onset !== null && cur.pairC.onset !== null ? cur.pairC.onset - cur.pairA.onset : null;
+  const staggerX = cur.pairXA.onset !== null && cur.pairXC.onset !== null ? cur.pairXC.onset - cur.pairXA.onset : null;
   const drifts = Object.fromEntries(Object.entries(imgs).map(([k, fr]) => [k, Number(Math.max(...fr.map(({ img }) => stripDrift(img, refs[k]))).toFixed(2))]));
   const shaders = shaderErrors(b.logMatches(/./).slice(n0));
   const bEnd = await poseNow(b);
-  const rec = { renderer: RENDERER, mask: size, frames: Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.frames.length])), stagger, noise, err, drifts, shaders, bPose, bEnd, curves: cur };
+  const rec = { renderer: RENDERER, mask: size, frames: Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.frames.length])), stagger, staggerX, noise, err, errX, overlap, drifts, shaders, bPose, bEnd, curves: cur };
   writeFileSync(join(OUT, `${RENDERER}-index.json`), JSON.stringify(rec, null, 2));
-  ctx.log(`two fades (${RENDERER}): masks A ${size.A} C ${size.C} px (calm burst removed ${calmDropped}); stagger ${stagger} ms; noise ${noise}; pair vs solo A ${err.A} C ${err.C}; drift ${JSON.stringify(drifts)}`);
+  ctx.log(`two fades (${RENDERER}): masks A ${size.A} C ${size.C} px X ${size.X} (calm burst removed ${calmDropped}; overlap A/C ${overlap.AC} X/C ${overlap.XC}); stagger ${stagger} ms, pairX ${staggerX} ms; noise ${noise}; pair vs solo A ${err.A} C ${err.C}; pairX (other mesh) C ${errX.C}; drift ${JSON.stringify(drifts)}`);
 
   assert.ok(bEnd && bPose && Math.abs(bEnd.x - bPose.x) < 8 && Math.abs(bEnd.y - bPose.y) < 8, `B's camera moved: ${JSON.stringify({ bPose, bEnd })}`);
-  assert.ok(size.A >= MIN_MASK && size.C >= MIN_MASK, `a cast covers too little of B's frame (A ${size.A}, C ${size.C} < ${MIN_MASK} px): not in view or no cast seen`);
+  assert.ok(size.A >= MIN_MASK && size.C >= MIN_MASK && size.X >= MIN_MASK, `a cast covers too little of B's frame (A ${size.A}, C ${size.C}, X ${size.X} < ${MIN_MASK} px): not in view or no cast seen`);
+  assert.ok(overlap.AC === 0 && overlap.XC === 0, `the casters' regions overlap (A/C ${overlap.AC}, X/C ${overlap.XC} px): one burst lights the other's region, spread SIDE/GAP, no verdict`);
   for (const [k, v] of Object.entries(drifts)) assert.ok(v <= CONTROL_D, `the control strip moved ${v} in ${k} (> ${CONTROL_D}): the scene changed`);
   assert.equal(shaders.length, 0, `shader errors in B's console: ${shaders.slice(0, 3).join(' | ')}`);
   assert.ok(stagger !== null && stagger >= 250 && stagger <= 900, `the two casts landed ${stagger} ms apart (want 250-900): retime STAGGER_MS, no verdict`);
+  assert.ok(staggerX !== null && staggerX >= 250 && staggerX <= 900, `pairX: the two casts landed ${staggerX} ms apart (want 250-900): retime STAGGER_MS, no verdict`);
   assert.ok(noise !== null && noise <= NOISE_MAX, `two solo casts of A differ by ${noise} (> ${NOISE_MAX}): the burst is too jittery to judge`);
+  // The discriminator first: with a DIFFERENT mesh beside it nothing can share C's alpha, so C off its curve here is
+  // the measurement's fault, not OT3-1538's.
+  assert.ok(errX.C !== null && errX.C <= PAIR_MAX, `C drew ${errX.C} off its solo curve beside A's DIFFERENT cast mesh (> ${PAIR_MAX}): the measurement is at fault (overlap/mask), not a shared alpha; no OT3-1538 verdict`);
+  // The real OT3-1538 check: the shared-mesh pair.
   assert.ok(err.A !== null && err.A <= PAIR_MAX, `A's cast effect drew ${err.A} off its solo curve while C's copy of the same NIF faded beside it (> ${PAIR_MAX}): the copies share an alpha (OT3-1538, 9f5cc2bc3) on ${RENDERER}`);
   assert.ok(err.C !== null && err.C <= PAIR_MAX, `C's cast effect drew ${err.C} off its solo curve while A's copy faded beside it (> ${PAIR_MAX}): the copies share an alpha (OT3-1538, 9f5cc2bc3) on ${RENDERER}`);
 }
