@@ -2561,3 +2561,6 @@ Shader prewarm folded into OT3-1649 part 2 (intro movie as the window). Tickets 
 - **244, rank 1 refresh** (per-frame CPU bundle): still unapplied; AU1 shrank since `74c6331a1` (OT3-1166 listener
   throttle), UA1 grew with `a3f3ece2f` material uniforms; no new frame-time evidence in ~/opentes3-work/logs.
   `perf-osg-patch-bundle-fl1-sg2-ua1b.md`, `perf-webaudio-listener-fanout.md`, INDEX rank 1.
+- **245, rank 1 apply check** (head `c370389b5`): `rank1-all.diff` (`fb4978c9dfe0`, SG1+BR1+UA1+FL1+AU1) applies
+  clean; scratch apply + syn-hooks.sh 18/18 ok (incl. renderingmanager.cpp), glue .js and link-openmw.sh parse; reverted.
+  Standalone pass104 sg1/br1 and pass108 ua1 no longer apply but are superseded; no r2 needed. Still unbaked.

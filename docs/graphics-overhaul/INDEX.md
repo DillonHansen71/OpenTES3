@@ -38,6 +38,10 @@ The old ranked top 10 (pass 61) stays below as history. Superseded parts: rank 6
 applied (hotfix 13, off by default); rank 3's AA pass is live since release 5; rank 1, 4, 7, 8 and 10 patches
 moved into `APPROVE-PATCHES.md` / `DECISIONS-PENDING.md`, which are current. Each rank's notes are in its area above.
 
+**Rank 1 apply status (pass 245, head `c370389b5`):** `rank1-all.diff` (SG1+BR1+UA1+FL1+AU1, `fb4978c9dfe0`) applies clean,
+syntax ok on all 9 touched C++ files with and without test hooks; standalone pass-10x diffs are superseded (table in
+`perf-osg-patch-bundle-fl1-sg2-ua1b.md`). Ready for the next engine bake; not baked.
+
 ---
 
 # Full history (chronological)

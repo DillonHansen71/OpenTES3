@@ -117,6 +117,18 @@ Area: performance (OSG). Tickets: OT3-1505 (FL1), OT3-1513 (SG2, after SG1), OT3
   `renderingmanager.cpp`, `shadervisitor.cpp`, `shadermanager.cpp` and `scenemanager.cpp` (shader/material work);
   none touches the OSG patches (FL1/SG2/UA1-b live in our OSG patch set) or the light-StateSet code SG1 edits, but
   SG1 and BR1's exact diffs (passes 100/101) must be re-applied with `git apply --check` before a bake.
+- **Pass 245 apply check (head `c370389b5`).** The bake artifact is `~/opentes3-work/gfx-diffs-combined/rank1-all.diff`
+  (sha256 `fb4978c9dfe0`), which carries SG1, BR1, UA1, FL1 and AU1 together:
+  | diff | `git apply --check` on c370389b5 | refreshed | syntax (syn-hooks.sh, with and without OMW_TEST_HOOKS) |
+  |---|---|---|---|
+  | rank1-all.diff (SG1+BR1+UA1+FL1+AU1) | **applies clean** | not needed | ok: renderingmanager.cpp, lightmanager.cpp/.hpp, shaders.hpp, fast_uniforms.cpp, osg_gl_fastleaf.cpp, osg_wgpu_bridge.cpp, wg_glquiet.cpp, wgpu_scene.cpp (18/18); `node --check` both glue .js and `bash -n link-openmw.sh` ok |
+  | pass104/sg1.diff (standalone) | fails (shaders.hpp, settings-default.cfg, index.html) | no: superseded by rank1-all | n/a |
+  | pass104/br1.diff (standalone) | fails (wg_perf_test.cpp) | no: superseded | n/a |
+  | pass104/au1.diff (standalone) | applies | not needed (superseded) | n/a |
+  | pass108/ua1-step1-3.diff (standalone) | fails (webgpu-perf/wgsl tests, index.html) | no: superseded | n/a |
+  FL1 has no standalone diff (it lives only in rank1-all). The standalone pass-10x diffs are historical; bake from
+  rank1-all.diff only, so no `*-r2.diff` was written. renderingmanager.cpp now syntax-checks on the host (syn-hooks
+  stubs SDL), which pass 109 could not do. Server tests of the bundle were not rerun this pass (CPU kept light).
 - **No new frame-time evidence.** The newest logs (`proof13b.out` 12-05, `proof-8093645c*` 12-04,
   `buildprod-8093645c.log` 12-09) carry pass/fail lines only, no fps or frame-ms; the figures above are unchanged
   estimates. Cost/benefit verdict: still the cheapest large win (no look change, every tier saves), one engine
